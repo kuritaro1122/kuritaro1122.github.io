@@ -12,6 +12,7 @@
 //   forward     "+x" "-x" "+y" "-y" "+z" "-z": the model's front; an orbiting model then
 //               turns to face the way it is moving
 //   roll        spin around that front axis (rad/s; needs forward)
+//   light       brightness multiplier for the model's colours (default 1)
 // {"builtin": "island", "radius": 12} adds the procedural floating island.
 // If no models are listed or loading fails, the built-in island scene is shown.
 (() => {
@@ -237,17 +238,27 @@
     "+y": (v) => [v.y, -v.x, v.z],
     "-y": (v) => [-v.y, v.x, v.z],
   };
+  function scaleHex(hex, k) {
+    const n = parseInt(hex.slice(1), 16);
+    const ch = (x) => Math.min(255, Math.round(x * k));
+    return "#" + ((1 << 24) | (ch((n >> 16) & 255) << 16) | (ch((n >> 8) & 255) << 8) | ch(n & 255)).toString(16).slice(1);
+  }
   function makeObject(voxels, opt = {}) {
     const turn = TO_PX[opt.forward];
     if (turn) voxels = voxels.map((v) => { const [x, y, z] = turn(v); return { ...v, x, y, z }; });
+    if (opt.light && opt.light !== 1) voxels = voxels.map((v) => ({ ...v, c: scaleHex(v.c, opt.light) }));
     const solid = new Set(voxels.map((v) => key(v.x, v.y, v.z)));
     const visible = [];
     for (const v of voxels) {
-      v.hide = {};
       let open = false;
-      for (const [k, d] of Object.entries(DIRS)) {
-        v.hide[k] = solid.has(key(v.x + d[0], v.y + d[1], v.z + d[2]));
-        if (!v.hide[k]) open = true;
+      if (v.hide && !turn) { // precomputed (the data leaves out enclosed voxels)
+        open = true;
+      } else {
+        v.hide = {};
+        for (const [k, d] of Object.entries(DIRS)) {
+          v.hide[k] = solid.has(key(v.x + d[0], v.y + d[1], v.z + d[2]));
+          if (!v.hide[k]) open = true;
+        }
       }
       if (open) { prep(v); visible.push(v); } // fully enclosed voxels are never drawn
     }
@@ -267,6 +278,7 @@
   }
   // current offset of an object at time t (orbiting objects circle the centre)
   function place(o, t) {
+    if (o.motion) { const m = o.motion(t); return [o.x + m[0], o.y + m[1], o.z + m[2]]; }
     const bob = reduce || !o.bob ? 0 : Math.sin(t * o.bobSpeed + o.phase) * o.bob;
     if (!o.orbit) return [o.x, o.y + bob, o.z];
     const a = o.phase + (reduce ? 0 : t * o.speed);
@@ -326,9 +338,21 @@
     shadeCache.set(k, s);
     return s;
   }
+  // brightness given as a level 0..64 (used by rolling objects, whose faces turn smoothly)
+  function shadeLv(hex, lv, glow) {
+    const k = hex + "L" + lv + (glow ? "g" : "");
+    let s = shadeCache.get(k);
+    if (s) return s;
+    const n = parseInt(hex.slice(1), 16);
+    const m = glow ? 1 : lv / 64;
+    s = `rgb(${((n >> 16) & 255) * m | 0},${((n >> 8) & 255) * m | 0},${(n & 255) * m | 0})`;
+    shadeCache.set(k, s);
+    return s;
+  }
 
   let theta = 0.6;
-  const phi = 0.62, cp = Math.cos(phi), sp = Math.sin(phi);
+  let phi = 0.62, cp = Math.cos(phi), sp = Math.sin(phi);
+  const setTilt = (a) => { phi = a; cp = Math.cos(a); sp = Math.sin(a); };
   let W = 0, H = 0, S = 1, cx = 0, cy = 0, dpr = 1;
 
   function resize() {
@@ -357,6 +381,9 @@
   const NORMAL = [[0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, -1, 0]];
   const DRAW_ORDER = [1, 2, 3, 4, 0]; // sides first, top last
   const ROLL_ORDER = [0, 1, 2, 3, 4, 5];
+  // tiny voxels turning on every axis shimmer when neighbouring faces differ a lot in
+  // brightness, so rolling objects get a softer light
+  const ROLL_CONTRAST = 0.4;
   const SEAM_PX = 0.7;                // overlap in CSS px so anti-aliased face edges never let the background through
   const cxs = new Float32Array(8), cys = new Float32Array(8);
   const baseCS = { cx: cxs, cy: cys, vis: [true, true, true, true, true] };
@@ -387,8 +414,9 @@
       const [nx, ny, nz] = NORMAL[f];
       const X = m[0] * nx + m[1] * ny + m[2] * nz, Y = m[3] * nx + m[4] * ny + m[5] * nz, Z = m[6] * nx + m[7] * ny + m[8] * nz;
       cs.vis[f] = X * vx + Y * vy + Z * vz > 1e-4;
-      const ax = Math.abs(X), ay = Math.abs(Y), az = Math.abs(Z);
-      cs.tone[f] = ay >= ax && ay >= az ? (Y > 0 ? 0 : 5) : ax >= az ? (X > 0 ? 1 : 2) : (Z > 0 ? 3 : 4);
+      // blend the fixed per-axis shades by how much the face points along each axis
+      const b = X * X * (X > 0 ? SHADE.px : SHADE.nx) + Y * Y * (Y > 0 ? SHADE.py : SHADE.ny) + Z * Z * (Z > 0 ? SHADE.pz : SHADE.nz);
+      cs.tone[f] = Math.round((0.92 + (b - 0.82) * ROLL_CONTRAST) * 64);
     }
   }
 
@@ -402,19 +430,27 @@
     let n = 0;
     const push = (v, x, y, z, k, ref, cs) => {
       const it = list[n] || (list[n] = {});
-      it.v = v; it.x = x; it.y = y; it.z = z; it.k = k; it.cs = cs;
+      it.v = v; it.x = x; it.y = y; it.z = z; it.k = k; it.cs = cs; it.spr = null;
       it.d = (x * s + z * c) * cp + y * sp;
       it.ref = ref; // depth of the owning object's centre (for layering)
+      it.i = n;     // tie-break so equal depths keep a stable order
       n++;
     };
     for (const o of objs) {
       const [ox, oy, oz] = place(o, t);
       const ref = (ox * s + oz * c) * cp + oy * sp;
+      // translation-only objects are drawn as one cached image (rolling ones only while still)
+      if (o.sprite && !(o.rollAt && o.rollAt(t) !== 0)) {
+        const it = list[n] || (list[n] = {});
+        it.spr = o; it.x = ox; it.y = oy; it.z = oz; it.d = ref; it.ref = ref; it.i = n;
+        n++;
+        continue;
+      }
       const vs = o.voxels;
       if (o.roll) {
         // roll about the front (+x) axis, then turn to the heading
         const yaw = yawOf(o, t), yc = Math.cos(yaw), ys = Math.sin(yaw);
-        const r = reduce ? 0 : t * o.roll, rc = Math.cos(r), rs = Math.sin(r);
+        const r = o.rollAt ? o.rollAt(t) : reduce ? 0 : t * o.roll, rc = Math.cos(r), rs = Math.sin(r);
         const m = o.cs.m;
         m[0] = yc; m[1] = -ys * rs; m[2] = -ys * rc;
         m[3] = 0;  m[4] = rc;       m[5] = -rs;
@@ -432,7 +468,8 @@
           push(v, v.x * yc - v.z * ys + ox, v.y + oy, v.x * ys + v.z * yc + oz, 1, ref, o.cs);
         }
       } else {
-        for (let i = 0; i < vs.length; i++) { const v = vs[i]; push(v, v.x + ox, v.y + oy, v.z + oz, 1, ref, baseCS); }
+        const k = o.k || 1;
+        for (let i = 0; i < vs.length; i++) { const v = vs[i]; push(v, v.x * k + ox, v.y * k + oy, v.z * k + oz, k, ref, baseCS); }
       }
     }
     if (withSparks) for (const p of sparks) {
@@ -441,13 +478,43 @@
       push(p.v, x, y, z, p.s, (x * s + z * c) * cp + y * sp, baseCS);
     }
     list.length = n;
-    list.sort((a, b) => a.d - b.d);
+    list.sort((a, b) => a.d - b.d || a.i - b.i);
     return list;
+  }
+
+  // pre-drawn image of a whole object for the current camera angle and scale
+  function spriteOf(o, c, s) {
+    const key = theta.toFixed(4) + "|" + phi + "|" + S.toFixed(3) + "|" + dpr;
+    if (o._key === key) return o._spr;
+    const k = o.k || 1, r = Math.ceil((o.rad3 * k + 1.5) * S + 2);
+    const cv = o._spr ? o._spr.cv : document.createElement("canvas");
+    cv.width = cv.height = Math.ceil(2 * r * dpr);
+    const g = cv.getContext("2d");
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const items = [];
+    for (const v of o.voxels) {
+      const x = v.x * k, y = v.y * k, z = v.z * k;
+      items.push({ v, x, y, z, k, cs: baseCS, spr: null, d: (x * s + z * c) * cp + y * sp });
+    }
+    items.sort((a, b) => a.d - b.d);
+    const scx = cx, scy = cy;
+    cx = r; cy = r;
+    paint(g, items, 0, items.length, c, s);
+    cx = scx; cy = scy;
+    o._key = key; o._spr = { cv, r };
+    return o._spr;
   }
 
   function paint(g, list, from, to, c, s) {
     for (let i = from; i < to; i++) {
-      const it = list[i], v = it.v, k = it.k, cs = it.cs, X = cs.cx, Y = cs.cy;
+      const it = list[i];
+      if (it.spr) {
+        const im = spriteOf(it.spr, c, s);
+        const px = cx + (it.x * c - it.z * s) * S, py = cy + (-it.y * cp + (it.x * s + it.z * c) * sp) * S;
+        g.drawImage(im.cv, px - im.r, py - im.r, im.r * 2, im.r * 2);
+        continue;
+      }
+      const v = it.v, k = it.k, cs = it.cs, X = cs.cx, Y = cs.cy;
       const sx = cx + (it.x * c - it.z * s) * S;
       const sy = cy + (-it.y * cp + (it.x * s + it.z * c) * sp) * S;
       const rolled = cs.rolled === true;
@@ -462,7 +529,7 @@
         g.lineTo(sx + X[q[2]] * k, sy + Y[q[2]] * k);
         g.lineTo(sx + X[q[3]] * k, sy + Y[q[3]] * k);
         g.closePath();
-        g.fillStyle = v.sh[rolled ? cs.tone[f] : f];
+        g.fillStyle = rolled ? shadeLv(v.c, cs.tone[f], v.glow) : v.sh[f];
         g.fill();
       }
     }
@@ -473,11 +540,11 @@
     if (!W) return;
     const c = Math.cos(theta), s = Math.sin(theta);
     corners(baseCS, theta);
-    const statics = objects.filter((o) => !o.orbit && !o.bob);
-    const movers = objects.filter((o) => o.orbit || o.bob);
+    const statics = objects.filter((o) => !o.orbit && !o.bob && !o.motion);
+    const movers = objects.filter((o) => o.orbit || o.bob || o.motion);
 
     // static layer
-    const key = theta.toFixed(4) + "|" + S.toFixed(3) + "|" + objects.length + "|" + canvas.width + "x" + canvas.height;
+    const key = theta.toFixed(4) + "|" + phi + "|" + S.toFixed(3) + "|" + objects.length + "|" + canvas.width + "x" + canvas.height;
     if (key !== layerKey) {
       layerKey = key;
       layer.width = canvas.width; layer.height = canvas.height;
@@ -510,9 +577,15 @@
   // interaction + loop
   // =========================================================
   let dragging = false, lastX = 0, vel = 0, time = 0;
+  let taps = [];
   canvas.addEventListener("pointerdown", (e) => {
     dragging = true; lastX = e.clientX; vel = 0;
     canvas.setPointerCapture(e.pointerId);
+    // secret: five quick taps toggle the golem battle
+    const now = performance.now();
+    taps = taps.filter((x) => now - x < 1600);
+    taps.push(now);
+    if (taps.length >= 5) { taps = []; toggleBattle(); }
   });
   canvas.addEventListener("pointermove", (e) => {
     if (!dragging) return;
@@ -537,13 +610,153 @@
       time += dt;
       if (!dragging) {
         vel *= 0.94;
-        theta += vel + (reduce || objects.some((o) => !o.orbit && !o.bob) ? 0 : dt * 0.25);
+        theta += vel + (reduce || objects.some((o) => !o.orbit && !o.bob && !o.motion) ? 0 : dt * 0.25);
         if (Math.abs(vel) < 1e-4) vel = 0;
       }
       draw(time);
     }
     if (!reduce) requestAnimationFrame(frame);
   }
+
+  // =========================================================
+  // secret: HyperNova ship vs the Ancient Golem, with its boss BGM
+  // =========================================================
+  let saved = null, battle = null, bgm = null, busy = false;
+  const ui = document.querySelector(".stage__bgm");
+  const ease = (u) => u * u * (3 - 2 * u);
+
+  function voxelsOf(data, flat) {
+    const out = [];
+    // [x, y, z, colour, hidden-face bits (py px nx pz nz ny)]; enclosed voxels are already left out
+    for (let i = 0; i < flat.length; i += 5) {
+      const m = flat[i + 4];
+      out.push({ x: flat[i], y: flat[i + 1], z: flat[i + 2], c: data.palette[flat[i + 3]],
+        hide: { py: !!(m & 1), px: !!(m & 2), nx: !!(m & 4), pz: !!(m & 8), nz: !!(m & 16), ny: !!(m & 32) } });
+    }
+    return out;
+  }
+  // move voxels so their centre is the origin; returns that centre
+  function centre(vs) {
+    let x = 0, y = 0, z = 0;
+    for (const v of vs) { x += v.x; y += v.y; z += v.z; }
+    const n = vs.length || 1, cx0 = Math.round(x / n), cy0 = Math.round(y / n), cz0 = Math.round(z / n);
+    for (const v of vs) { v.x -= cx0; v.y -= cy0; v.z -= cz0; }
+    return [cx0, cy0, cz0];
+  }
+
+  async function buildBattle() {
+    const [data, shipBuf] = await Promise.all([
+      fetch("models/golem.json").then((r) => { if (!r.ok) throw new Error("golem.json: HTTP " + r.status); return r.json(); }),
+      fetch("models/hypernova_player.vox").then((r) => { if (!r.ok) throw new Error("ship: HTTP " + r.status); return r.arrayBuffer(); }),
+    ]);
+    const GX = 24, GY = -60;            // golem placement (its front faces -x, towards the ship)
+    const SX = -58, SY = 0;             // ship placement
+    const PERIOD = 5.2;                 // each fist attacks once per period, half a period apart
+    const STARTS = { L: 0.6, R: 3.2 };
+    const phase = (t, start) => (((t - start) % PERIOD) + PERIOD) % PERIOD;
+    const cycleStart = (t, start) => start + Math.floor((t - start) / PERIOD) * PERIOD;
+    // ship: a slow weave, plus a quick dodge away from each incoming fist
+    const weave = (t) => SY + Math.sin(t * 1.3) * 8 + Math.sin(t * 0.47) * 4;
+    const dodgeOf = (t, start) => {
+      const u = phase(t, start);
+      // glide out of the line while the arm lines up, so the ship is clear before the fist arrives
+      if (u < 0.45 || u > 3.0) return 0;
+      const k = u < 1.1 ? ease((u - 0.45) / 0.65) : u < 2.1 ? 1 : 1 - ease((u - 2.1) / 0.9);
+      const dir = Math.floor((t - start) / PERIOD) % 2 ? -1 : 1; // alternate up / down
+      return dir * 34 * k; // the fist is ~22 voxels tall: get well clear of its path
+    };
+    const shipY = (t) => weave(t) + dodgeOf(t, STARTS.L) + dodgeOf(t, STARTS.R);
+
+    // one attack, as in the game: the arm lines its fist up with the ship, then the fist
+    // fires straight ahead spinning, comes back, and the arm returns to its place.
+    // Returns [arm offset x, y, z, fist extra x, spin progress 0..1]
+    const attack = (t, start, rest) => {
+      const u = phase(t, start);
+      const lockY = weave(cycleStart(t, start) + 0.8) - (GY + rest[1]); // aim where the ship is when the fist locks on
+      const lockZ = -rest[2];
+      const FWD = -30; // step out in front of the body before moving to the centre line
+      const out = (k) => [FWD * Math.min(1, k * 1.6), lockY * k, lockZ * ease(Math.max(0, k * 1.6 - 0.6))];
+      const reach = SX + 14 - (GX + rest[0] + FWD);
+      if (u < 0.8) { const k = ease(u / 0.8); return [...out(k), 0, 0]; }                                  // line up
+      if (u < 1.0) { const k = ease((u - 0.8) / 0.2); return [...out(1), 5 * k, 0]; }                        // wind up
+      if (u < 1.3) { const k = ease((u - 1.0) / 0.3); return [...out(1), 5 + (reach - 5) * k, k * 0.4]; }     // fire
+      if (u < 1.5) return [...out(1), reach, 0.4 + ((u - 1.3) / 0.2) * 0.1];                                // hold
+      if (u < 2.4) { const k = ease((u - 1.5) / 0.9); return [...out(1), reach * (1 - k), 0.5 + k * 0.5]; } // fist returns
+      if (u < 3.2) { const k = ease((u - 2.4) / 0.8); return [...out(1 - k), 0, 1]; }                        // arm returns
+      return [0, 0, 0, 0, 1];
+    };
+
+    const objs = [];
+    const bv = voxelsOf(data, data.parts.body);
+    const b0 = centre(bv);
+    const body = makeObject(bv, { x: GX + b0[0], y: GY + b0[1], z: b0[2] });
+    objs.push(body);
+    for (const [side, ph] of [["L", 0], ["R", Math.PI]]) {
+      const start = STARTS[side];
+      const sway = (t) => [Math.sin(t * 1.1 + ph) * 2.4, Math.sin(t * 1.6 + ph) * 4.4, 0];
+      // centre each part where it really sits, so it layers correctly against the body
+      const av = voxelsOf(data, data.parts["arm" + side]);
+      const a0 = centre(av);
+      const fv = voxelsOf(data, data.parts["fist" + side]);
+      const c0 = centre(fv);
+      // the arm (and the fist with it) sways while idle; the sway fades out while attacking
+      const armAt = (t) => {
+        const a = attack(t, start, c0), w = sway(t);
+        const busy = Math.min(1, Math.hypot(a[0], a[1], a[2]) / 6);
+        return [a[0] + w[0] * (1 - busy), a[1] + w[1] * (1 - busy), a[2]];
+      };
+      const arm = makeObject(av, { x: GX + a0[0], y: GY + a0[1], z: a0[2] });
+      arm.motion = armAt; arm.sprite = true;
+      const fist = makeObject(fv, { x: GX + c0[0], y: GY + c0[1], z: c0[2], forward: "+x", roll: 1 });
+      fist.motion = (t) => { const m = armAt(t), a = attack(t, start, c0); return [m[0] + a[3], m[1], m[2]]; };
+      fist.rollAt = (t) => { const p = attack(t, start, c0)[4]; return reduce || p <= 0 || p >= 1 ? 0 : p * Math.PI * 6; };
+      fist.sprite = true;
+      objs.push(arm, fist);
+    }
+    const ship = makeObject(parseVox(shipBuf), { x: SX, y: SY });
+    ship.k = 0.8; // the boss should tower over the ship
+    ship.sprite = true;
+    ship.motion = (t) => [Math.sin(t * 0.9) * 2, shipY(t) - SY, 0];
+    objs.push(ship);
+    // the ship's shots
+    const LEN = GX - 20 - (SX + 12);
+    const SHOTS = 2;
+    for (let i = 0; i < SHOTS; i++) {
+      const sv = voxelsOf(data, data.parts.shot).map((v) => ({ x: v.x, y: v.y, z: v.z, c: v.c, glow: true }));
+      centre(sv);
+      const b = makeObject(sv, { x: SX + 12, y: SY });
+      b.k = 1; b.sprite = true;
+      b.motion = (t) => { const d = ((t * 90 + (i * LEN) / SHOTS) % LEN); return [d, shipY(t - d / 90) - SY, 0]; };
+      objs.push(b);
+    }
+    return objs;
+  }
+
+  async function toggleBattle() {
+    if (busy) return;
+    if (saved) { // back to the normal scene
+      objects = saved; saved = null;
+      setTilt(0.62); theta = 0.6;
+      if (bgm) { bgm.pause(); bgm.currentTime = 0; }
+      if (ui) ui.hidden = true;
+      fit(); layerKey = ""; draw(time);
+      return;
+    }
+    busy = true;
+    try {
+      if (!bgm) { bgm = new Audio("assets/audio/furious-golem.mp3"); bgm.loop = true; bgm.volume = 0.45; }
+      bgm.play().catch(() => {});
+      if (!battle) battle = await buildBattle();
+      saved = objects; objects = battle;
+      setTilt(0.38); theta = -0.7; vel = 0; time = 0; // from behind the ship, looking at the golem's face
+      if (ui) ui.hidden = false;
+      fit(); layerKey = ""; draw(time);
+    } catch (e) {
+      console.warn("voxel: secret scene failed", e);
+      if (bgm) bgm.pause();
+    } finally { busy = false; }
+  }
+  if (ui) ui.querySelector("button")?.addEventListener("click", () => { if (saved) toggleBattle(); });
 
   async function init() {
     let list = [];
