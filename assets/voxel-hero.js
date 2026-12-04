@@ -590,6 +590,7 @@
   let down = null;
   canvas.addEventListener("pointerdown", (e) => {
     dragging = true; lastX = e.clientX; vel = 0;
+    prepare().catch(() => {}); // start loading the secret battle, so it is ready by the fifth tap
     down = e.pointerType === "touch" ? null : { x: e.clientX, y: e.clientY, t: performance.now() };
     try { canvas.setPointerCapture(e.pointerId); } catch {}
   });
@@ -601,6 +602,7 @@
   });
   let touch = null, lastTouch = 0;
   canvas.addEventListener("touchstart", (e) => {
+    prepare().catch(() => {});
     const p = e.changedTouches[0];
     touch = e.touches.length === 1 ? { x: p.clientX, y: p.clientY, t: performance.now() } : null;
   }, { passive: true });
@@ -648,12 +650,55 @@
   // =========================================================
   // secret: HyperNova ship vs the Ancient Golem, with its boss BGM
   // =========================================================
-  let saved = null, battle = null, bgm = null, warn = null, busy = false, bgmPending = false;
-  const startBgm = () => {
-    if (!bgmPending) return;
+  let saved = null, battle = null, bgm = null, busy = false, bgmPending = false, session = 0;
+  let actx = null, warnBuf = null, warnSrc = null, battlePrep = null;
+  const startBgm = (token) => {
+    if (!bgmPending || token !== session) return;
     bgmPending = false;
     bgm.currentTime = 0; bgm.muted = false;
   };
+
+  // Load everything the battle needs ahead of time (from the first touch on the canvas),
+  // so the fifth tap can switch the scene and sound the warning at once, together.
+  function prepare() {
+    if (battlePrep) return battlePrep;
+    if (!bgm) {
+      // iOS (Safari 17+): play as "ambient" audio, so the sound follows the silent switch
+      // and mixes with whatever else is playing
+      try { if (navigator.audioSession) navigator.audioSession.type = "ambient"; } catch {}
+      bgm = new Audio("assets/audio/furious-golem.mp3"); bgm.loop = true; bgm.volume = 0.45; bgm.preload = "auto";
+      const AC = window.AudioContext || window.webkitAudioContext;
+      try { actx = AC ? new AC() : null; } catch { actx = null; }
+    }
+    // the boss-approach warning from HyperNova itself, decoded up front so it starts instantly
+    const sfx = warnBuf || !actx ? Promise.resolve() :
+      fetch("assets/audio/hypernova-warning.wav")
+        .then((r) => { if (!r.ok) throw new Error("warning: HTTP " + r.status); return r.arrayBuffer(); })
+        .then((ab) => new Promise((res, rej) => actx.decodeAudioData(ab, res, rej)))
+        .then((b) => { warnBuf = b; })
+        .catch((e) => console.warn("voxel: warning sound unavailable", e)); // the scene still works without it
+    const scene = battle ? Promise.resolve() : buildBattle().then((b) => { battle = b; });
+    battlePrep = Promise.all([scene, sfx]);
+    battlePrep.catch(() => { battlePrep = null; }); // let a later tap try again
+    return battlePrep;
+  }
+  function stopWarning() {
+    const s = warnSrc; warnSrc = null;
+    if (s) try { s.stop(); } catch {}
+  }
+  // the warning plays first, and the BGM comes in once it ends
+  function playWarning(token) {
+    stopWarning();
+    if (!actx || !warnBuf) { startBgm(token); return; }
+    const src = actx.createBufferSource();
+    const gain = actx.createGain();
+    src.buffer = warnBuf; gain.gain.value = 0.6;
+    src.connect(gain); gain.connect(actx.destination);
+    src.onended = () => { if (warnSrc === src) { warnSrc = null; startBgm(token); } };
+    src.start(); warnSrc = src;
+    // if the audio context never got going, don't leave the BGM waiting forever
+    setTimeout(() => startBgm(token), (warnBuf.duration + 1) * 1000);
+  }
   const ui = document.querySelector(".stage__bgm");
   const ease = (u) => u * u * (3 - 2 * u);
 
@@ -769,41 +814,34 @@
     if (saved) { // back to the normal scene
       objects = saved; saved = null;
       setTilt(0.62); theta = 0.6;
-      bgmPending = false;
+      session++; bgmPending = false;
+      stopWarning();
       if (bgm) { bgm.pause(); bgm.currentTime = 0; }
-      if (warn) warn.pause();
       if (ui) ui.hidden = true;
       fit(); layerKey = ""; draw(time);
       return;
     }
     busy = true;
+    const token = ++session;
     try {
-      if (!bgm) {
-        // iOS (Safari 17+): play as "ambient" audio, so the BGM follows the silent switch
-        // and mixes with whatever else is playing
-        try { if (navigator.audioSession) navigator.audioSession.type = "ambient"; } catch {}
-        bgm = new Audio("assets/audio/furious-golem.mp3"); bgm.loop = true; bgm.volume = 0.45;
-        // the boss-approach warning from HyperNova itself
-        warn = new Audio("assets/audio/hypernova-warning.wav"); warn.volume = 0.6;
-        warn.addEventListener("ended", startBgm);
-      }
-      // the warning plays first and the BGM comes in once it ends. The BGM is started here
-      // muted, because iOS only lets play() begin inside the tap; it is unmuted from the top later
+      const ready = prepare();
+      // still inside the tap: unlock audio, as iOS only lets sound begin from a user gesture.
+      // The BGM starts muted now and is unmuted from the top once the warning ends.
+      if (actx && actx.state !== "running") actx.resume().catch(() => {});
       bgmPending = true;
       bgm.muted = true;
       bgm.play().catch(() => {});
-      warn.currentTime = 0;
-      warn.play().catch(startBgm);
-      if (!battle) battle = await buildBattle();
+      await ready; // normally already loaded: preloading starts on the first touch
       saved = objects; objects = battle;
       setTilt(0.38); theta = -0.7; vel = 0; time = 0; // from behind the ship, looking at the golem's face
       if (ui) ui.hidden = false;
       fit(); layerKey = ""; draw(time);
+      playWarning(token); // the scene and the warning start on the same frame
     } catch (e) {
       console.warn("voxel: secret scene failed", e);
-      bgmPending = false;
+      session++; bgmPending = false;
+      stopWarning();
       if (bgm) bgm.pause();
-      if (warn) warn.pause();
     } finally { busy = false; }
   }
   if (ui) ui.querySelector("button")?.addEventListener("click", () => { if (saved) toggleBattle(); });
