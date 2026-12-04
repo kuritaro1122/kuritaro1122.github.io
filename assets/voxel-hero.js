@@ -577,16 +577,31 @@
   // interaction + loop
   // =========================================================
   let dragging = false, lastX = 0, vel = 0, time = 0;
-  let taps = [];
+  let taps = [], down = null;
   canvas.addEventListener("pointerdown", (e) => {
     dragging = true; lastX = e.clientX; vel = 0;
+    down = { x: e.clientX, y: e.clientY, t: performance.now() };
     canvas.setPointerCapture(e.pointerId);
-    // secret: five quick taps toggle the golem battle
+  });
+  // secret: five quick taps toggle the golem battle. Counted on release (a real user
+  // gesture on iOS, so the BGM may start) and only for taps, not drags.
+  canvas.addEventListener("pointerup", (e) => {
+    if (!down) return;
     const now = performance.now();
+    const tap = Math.hypot(e.clientX - down.x, e.clientY - down.y) < 12 && now - down.t < 400;
+    down = null;
+    if (!tap) return;
     taps = taps.filter((x) => now - x < 1600);
     taps.push(now);
     if (taps.length >= 5) { taps = []; toggleBattle(); }
   });
+  // stop iOS Safari from zooming on quick repeated taps
+  let lastTouch = 0;
+  canvas.addEventListener("touchend", (e) => {
+    const now = performance.now();
+    if (now - lastTouch < 500) e.preventDefault();
+    lastTouch = now;
+  }, { passive: false });
   canvas.addEventListener("pointermove", (e) => {
     if (!dragging) return;
     const dx = e.clientX - lastX;

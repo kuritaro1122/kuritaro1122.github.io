@@ -266,6 +266,9 @@ body::after {
   display: block;
   cursor: grab;
   touch-action: pan-y;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 .stage canvas:active { cursor: grabbing; }
 .stage__hint {
