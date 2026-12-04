@@ -4,18 +4,16 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>KuriTaro Lab</title>
-  <meta name="description" content="ゲームプログラマ KuriTaro のポートフォリオ。トリッカル『もちもちほっぺファイターズ』プログラマ / HyperNova ほか Unity 作品・3DCG。">
+  <meta name="description" content="ゲームプログラマ KuriTaro のポートフォリオ。トリッカル『もちもちほっぺファイターズ』プログラマ / HyperNova ほか Unity 作品・3DCG・ボクセルアート。">
   <meta property="og:title" content="KuriTaro Lab">
   <meta property="og:description" content="ゲームプログラマ KuriTaro のポートフォリオ">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://kuritaro1122.github.io/">
   <meta property="og:image" content="https://kuritaro1122.github.io/images/6CA82A31-4307-4B46-A3B1-1C09C468A426_1_105_c.jpeg">
   <meta name="twitter:card" content="summary">
-  <meta name="theme-color" content="#0a0b0f">
+  <meta name="theme-color" content="#0c0e1a">
   <link rel="icon" href="images/6CA82A31-4307-4B46-A3B1-1C09C468A426_1_105_c.jpeg">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="preload" href="fonts/PixelMplus12-Regular.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
@@ -23,12 +21,13 @@
 <!-- ================= NAV ================= -->
 <header class="nav">
   <div class="wrap nav__inner">
-    <a class="logo" href="#top"><span class="logo__dot"></span><span>KuriTaro Lab</span></a>
+    <a class="logo" href="#top"><span class="cube"></span><span>KuriTaro Lab</span></a>
     <nav>
       <ul class="nav__links">
         <li><a href="#featured">Now</a></li>
         <li><a href="#works">Works</a></li>
         <li><a href="#arts">Arts</a></li>
+        <li><a href="#history">History</a></li>
         <li><a href="#talks">Talks</a></li>
         <li><a href="#about">About</a></li>
       </ul>
@@ -42,11 +41,12 @@
 <section class="hero">
   <div class="wrap hero__grid">
     <div>
-      <span class="hero__tag">● PLAYER 1 READY</span>
-      <h1 class="hero__title">
-        <span class="outline">KURI</span><br>TARO<span class="accent">.</span>
+      <span class="hero__tag">PLAYER 1 READY</span>
+      <h1 class="vtitle" aria-label="KuriTaro">
+        <span class="l1">KURI</span><span class="l2">TARO</span>
       </h1>
-      <p class="hero__role"><b>Game Programmer</b> / Unity・C# / 3DCG <span class="caret"></span></p>
+      <p class="hero__catch">創作が好き。</p>
+      <p class="hero__role">Game Programmer / Unity・C# / 3DCG <span class="caret"></span></p>
       <div class="hero__links">
         <a class="btn btn--accent" href="#works">作品を見る →</a>
         <a class="btn" href="https://x.com/S_KuriKun" target="_blank" rel="noopener">
@@ -56,15 +56,33 @@
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2c-3.2.7-3.87-1.37-3.87-1.37-.53-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.25 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg>GitHub
         </a>
       </div>
+
+      <a class="nowbar" href="#featured">
+        <img src="https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/5175810/030da9e7ac0e74738d79bbddba93ecef049f80fd/header_japanese.jpg?t=1790123488" alt="">
+        <span>
+          <small>NOW DEVELOPING</small>
+          <strong>トリッカル：もちもちほっぺファイターズ</strong>
+          <em>Programmer →</em>
+        </span>
+      </a>
     </div>
 
-    <a class="now" href="#featured" aria-label="開発中：トリッカル もちもちほっぺファイターズ">
-      <span class="now__label">NOW DEVELOPING</span>
-      <div class="now__frame">
-        <img src="https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/5175810/030da9e7ac0e74738d79bbddba93ecef049f80fd/header_japanese.jpg?t=1790123488" alt="トリッカル: もちもちほっぺファイターズ">
-      </div>
-      <div class="now__meta"><strong>もちもちほっぺファイターズ</strong><span>Programmer</span></div>
-    </a>
+    <div class="stage">
+      <canvas id="voxel" data-models='[
+        {"src": "models/stage1_typhoon.vox", "y": -20},
+        {"src": "models/stage1_codeandtunk.vox", "x": 24, "y": -30, "z": -14},
+        {"src": "models/hypernova_player.vox", "y": 16, "bob": 1.2},
+        {"src": "models/option.vox", "x": -6, "y": 16, "z": 15, "bob": 1.2, "phase": 90},
+        {"src": "models/option.vox", "x": -6, "y": 16, "z": -15, "bob": 1.2, "phase": 270},
+        {"src": "models/circle_enemy.vox", "orbit": 34, "y": 4, "phase": 0, "speed": 0.5},
+        {"src": "models/circle_enemy.vox", "orbit": 34, "y": 4, "phase": 30, "speed": 0.5},
+        {"src": "models/circle_enemy.vox", "orbit": 34, "y": 4, "phase": 60, "speed": 0.5},
+        {"src": "models/satelite.vox", "forward": "+z", "orbit": 34, "y": 18, "bob": 1.5, "phase": 170, "speed": 0.5},
+        {"src": "models/kurage.vox", "forward": "+z", "orbit": 34, "y": 6, "bob": 2, "phase": 250, "speed": 0.5},
+        {"src": "models/comet.vox", "orbit": 36, "y": 34, "bob": 1, "phase": 110, "speed": 0.5}
+      ]' aria-label="HyperNova の自機と敵機のボクセルモデル（ドラッグで回転）" role="img"></canvas>
+      <span class="stage__hint">◀ DRAG ▶</span>
+    </div>
   </div>
   <a class="scroll-hint" href="#featured">▼ SCROLL</a>
 </section>
@@ -74,10 +92,9 @@
   <div class="wrap">
     <div class="sec-head reveal">
       <div>
-        <div class="sec-head__num">01 / NOW DEVELOPING</div>
+        <div class="sec-head__num"><span class="cube cube--pink"></span>01 / NOW DEVELOPING</div>
         <h2>Now</h2>
       </div>
-      <p>いま開発に参加しているタイトル。</p>
     </div>
 
     <article class="feature reveal">
@@ -136,7 +153,7 @@
   <div class="wrap">
     <div class="sec-head reveal">
       <div>
-        <div class="sec-head__num">02 / GAMES</div>
+        <div class="sec-head__num"><span class="cube"></span>02 / GAMES</div>
         <h2>Works</h2>
       </div>
       <div class="filters" role="group" aria-label="絞り込み">
@@ -154,15 +171,15 @@
       <!-- HyperNova -->
       <article class="card card--wide reveal" data-tags="unity">
         <div class="card__img">
-          <span class="card__badge chip chip--accent">Steam 配信中</span>
+          <span class="card__badge chip chip--cyan">Steam 配信中</span>
           <img src="images/hy_screenShot_2023-2-7-3-25-8-287-_1.png" alt="HyperNova" loading="lazy">
           <img src="images/hy_screenShot_2023-2-7-4-34-32-736-_1.png" alt="" loading="lazy">
         </div>
         <div class="card__body">
           <div class="card__meta"><span>Unity / Team</span><span>2021.08 – 2022.05</span></div>
           <h3>HyperNova</h3>
-          <p>全てがボクセルでできた世界で敵を倒して進む、2D横スクロールシューティング。強化アイテムを集め、次々と現れる強大な敵に挑め。</p>
-          <p class="card__credit">ディレクタ・プログラム（Komihoriumと共同）</p>
+          <p>全てがボクセルでできた世界で敵を倒して進んでいく、2D横スクロールシューティング。敵を倒し、強化アイテムを集め、次々と現れる強大な敵に挑め！！</p>
+          <p class="card__credit">ディレクタ / プログラム（Komihoriumと共同）</p>
           <div class="card__links">
             <a href="https://store.steampowered.com/app/1977840/" target="_blank" rel="noopener">Steam</a>
             <a href="https://kuritaro1122.github.io/HyperNova-Web/" target="_blank" rel="noopener">公式ページ</a>
@@ -180,8 +197,8 @@
         <div class="card__body">
           <div class="card__meta"><span>Unity</span><span>2022.06 –</span></div>
           <h3>Scrappian</h3>
-          <p>U-TypeAを操縦し、コンピュータに侵入したウイルスを撃破する3Dシューティング。強化アイテムは全てスクラップ。常に入れ替えながら切り抜けろ。</p>
-          <p class="card__credit">ディレクタ・プログラム・デザイン</p>
+          <p>U-TypeAを操縦し、コンピュータに侵入したウイルス「Scrappian」を撃破せよ。メモリーを集め、敵からデータを奪い機体を強化する3Dシューティング。強化アイテムは全てスクラップ。常に入れ替えながら切り抜けろ!!</p>
+          <p class="card__credit">ディレクタ / プログラム / デザイン</p>
           <div class="card__links">
             <button type="button" data-title="Scrappian" data-embed="https://www.youtube.com/embed/zoueSObIM4g?autoplay=1">▶ 動画</button>
           </div>
@@ -195,7 +212,7 @@
           <img src="images/MushiMusou_832x671_20230619182914.png" alt="" loading="lazy">
         </div>
         <div class="card__body">
-          <div class="card__meta"><span>Unity / Game Jam</span><span>2022.06</span></div>
+          <div class="card__meta"><span>Unity</span><span>2022.06</span></div>
           <h3>つっぱりムシ無双</h3>
           <div class="card__links">
             <a href="https://unityroom.com/games/mushi_musou" target="_blank" rel="noopener">▶ プレイ</a>
@@ -211,7 +228,7 @@
           <img src="images/screenshot2023-01-2822.34.21.png" alt="" loading="lazy">
         </div>
         <div class="card__body">
-          <div class="card__meta"><span>Unity / Game Jam</span><span>2022.12</span></div>
+          <div class="card__meta"><span>Unity</span><span>2022.12</span></div>
           <h3>OSHOUGATSU</h3>
           <div class="card__links">
             <a href="https://unityroom.com/games/oshougatsu_2023" target="_blank" rel="noopener">▶ プレイ</a>
@@ -238,7 +255,7 @@
       <!-- Rescue Game -->
       <article class="card reveal" data-tags="cpp">
         <div class="card__img">
-          <img class="pixelated" src="images/rescueGame-2.gif" alt="Rescue Game" loading="lazy">
+          <img class="contain" src="images/rescueGame-2.gif" alt="Rescue Game" loading="lazy">
         </div>
         <div class="card__body">
           <div class="card__meta"><span>C++</span><span>2022.12</span></div>
@@ -252,7 +269,7 @@
       <!-- Snake -->
       <article class="card reveal" data-tags="pico8">
         <div class="card__img">
-          <img class="pixelated" src="images/snakegame.gif" alt="Snake Game" loading="lazy">
+          <img class="contain" src="images/snakegame.gif" alt="Snake Game" loading="lazy">
         </div>
         <div class="card__body">
           <div class="card__meta"><span>Pico-8</span><span>2022.04</span></div>
@@ -266,7 +283,7 @@
       <!-- Puzzle League -->
       <article class="card reveal" data-tags="pico8">
         <div class="card__img">
-          <img class="pixelated" src="images/puzzleleague_0.gif" alt="Puzzle League" loading="lazy">
+          <img class="contain" src="images/puzzleleague_0.gif" alt="Puzzle League" loading="lazy">
         </div>
         <div class="card__body">
           <div class="card__meta"><span>Pico-8</span><span>2022.03</span></div>
@@ -280,7 +297,7 @@
       <!-- Othello GUI -->
       <article class="card reveal" data-tags="python">
         <div class="card__img">
-          <img class="pixelated" src="images/OthelloGUISample.gif" alt="Othello GUI" loading="lazy">
+          <img class="contain" src="images/OthelloGUISample.gif" alt="Othello GUI" loading="lazy">
         </div>
         <div class="card__body">
           <div class="card__meta"><span>Python / Pyxel</span><span>2022.01</span></div>
@@ -328,50 +345,138 @@
   <div class="wrap">
     <div class="sec-head reveal">
       <div>
-        <div class="sec-head__num">03 / 3DCG &amp; 2D</div>
+        <div class="sec-head__num"><span class="cube cube--sand"></span>03 / 3DCG &amp; VOXEL</div>
         <h2>Arts</h2>
       </div>
-      <p>Blender を中心にした 3DCG 作品。クリックで拡大。</p>
     </div>
 
     <div class="arts reveal">
-      <button type="button" class="art art--big" data-zoom="images/GT4_1_202109021924-2.png" data-title="Porsche 718 Cayman GT4 [Blender] 2021">
+      <button type="button" class="art art--big" data-zoom="images/GT4_1_202109021924-2.png" data-title="Blender — Porsche 718 Cayman GT4（2021）">
         <img src="images/GT4_1_202109021924-2.png" alt="Porsche 718 Cayman GT4" loading="lazy">
-        <figcaption>Porsche 718 Cayman GT4 — 2021</figcaption>
+        <figcaption>Blender — Porsche 718 Cayman GT4</figcaption>
       </button>
-      <button type="button" class="art" data-zoom="images/GT4_2_202109021937.png" data-title="Porsche 718 Cayman GT4 [Blender] 2021">
+      <button type="button" class="art" data-zoom="images/GT4_2_202109021937.png" data-title="Blender — Porsche 718 Cayman GT4（2021）">
         <img src="images/GT4_2_202109021937.png" alt="Porsche 718 Cayman GT4" loading="lazy">
-        <figcaption>Cayman GT4</figcaption>
+        <figcaption>Blender — Cayman GT4</figcaption>
       </button>
-      <button type="button" class="art" data-zoom="images/GT4_3_202109022221.png" data-title="Porsche 718 Cayman GT4 [Blender] 2021">
+      <button type="button" class="art" data-zoom="images/GT4_3_202109022221.png" data-title="Blender — Porsche 718 Cayman GT4（2021）">
         <img src="images/GT4_3_202109022221.png" alt="Porsche 718 Cayman GT4" loading="lazy">
-        <figcaption>Cayman GT4</figcaption>
+        <figcaption>Blender — Cayman GT4</figcaption>
       </button>
-      <button type="button" class="art art--wide" data-zoom="images/Jimny.30-3.png" data-title="Jimny [Blender] 2020">
+      <button type="button" class="art art--wide" data-zoom="images/Jimny.30-3.png" data-title="Blender — Jimny（2020）">
         <img src="images/Jimny.30-3.png" alt="Jimny" loading="lazy">
-        <figcaption>Jimny — 2020</figcaption>
+        <figcaption>Blender — Jimny</figcaption>
       </button>
-      <button type="button" class="art" data-zoom="images/screenshot2023-01-290.00.41.png" data-title="Porsche 718 Cayman GT4 — wireframe">
+      <button type="button" class="art" data-zoom="images/screenshot2023-01-290.00.41.png" data-title="Blender — Cayman GT4 モデリング">
         <img src="images/screenshot2023-01-290.00.41.png" alt="Cayman GT4 モデリング画面" loading="lazy">
-        <figcaption>GT4 — modeling</figcaption>
+        <figcaption>Blender — GT4 モデリング</figcaption>
       </button>
-      <button type="button" class="art" data-zoom="images/screenshot2023-01-290.05.09.png" data-title="Jimny — modeling">
+      <button type="button" class="art" data-zoom="images/screenshot2023-01-290.05.09.png" data-title="Blender — Jimny モデリング">
         <img src="images/screenshot2023-01-290.05.09.png" alt="Jimny モデリング画面" loading="lazy">
-        <figcaption>Jimny — modeling</figcaption>
+        <figcaption>Blender — Jimny モデリング</figcaption>
       </button>
-      <button type="button" class="art art--wide" data-zoom="images/okhi0221.jpg" data-title="Other — 2017〜2019">
-        <img src="images/okhi0221.jpg" alt="3DCG作品" loading="lazy">
-        <figcaption>Other — 2017〜2019</figcaption>
+      <button type="button" class="art art--wide" data-zoom="images/voxel_tora2022.jpg" data-title="MagicaVoxel — 賀正 2022">
+        <img src="images/voxel_tora2022.jpg" alt="寅年の年賀状のボクセルアート" loading="lazy">
+        <figcaption>MagicaVoxel — 賀正 2022</figcaption>
       </button>
-      <button type="button" class="art art--wide" data-zoom="images/gunb.jpg" data-title="Other — 2017〜2019">
-        <img src="images/gunb.jpg" alt="3DCG作品" loading="lazy">
-        <figcaption>Other — 2017〜2019</figcaption>
+      <button type="button" class="art" data-zoom="images/picopico_2022summer.jpg" data-title="MagicaVoxel — PICO PICO World 2022 SUMMER（TDU-SRC）">
+        <img src="images/picopico_2022summer.jpg" alt="PICO PICO World 2022-SUMMER の表紙（青）" loading="lazy">
+        <figcaption>MagicaVoxel — PICO PICO World 2022 SUMMER</figcaption>
       </button>
-      <button type="button" class="art art--wide" data-zoom="images/utyuuhuku.png" data-title="Other — 2017〜2019">
-        <img src="images/utyuuhuku.png" alt="3DCG作品" loading="lazy">
-        <figcaption>Other — 2017〜2019</figcaption>
+      <button type="button" class="art" data-zoom="images/picopico_2022summer_pink.jpg" data-title="MagicaVoxel — PICO PICO World 2022 SUMMER（TDU-SRC）">
+        <img src="images/picopico_2022summer_pink.jpg" alt="PICO PICO World 2022-SUMMER の表紙（ピンク）" loading="lazy">
+        <figcaption>MagicaVoxel — PICO PICO World 2022 SUMMER</figcaption>
+      </button>
+      <button type="button" class="art" data-zoom="images/voxel_chara.jpg" data-title="MagicaVoxel — Akisa">
+        <img src="images/voxel_chara.jpg" alt="Akisa のボクセルアート" loading="lazy">
+        <figcaption>MagicaVoxel — Akisa</figcaption>
+      </button>
+      <button type="button" class="art art--big" data-zoom="images/voxel_chibi_trio.jpg" data-title="MagicaVoxel — Trickcal">
+        <img src="images/voxel_chibi_trio.jpg" alt="トリッカルのキャラクター3人のボクセルアート" loading="lazy">
+        <figcaption>MagicaVoxel — Trickcal</figcaption>
+      </button>
+      <button type="button" class="art art--wide" data-zoom="images/okhi0221.jpg" data-title="Blender — S2000 とデロリアン（2017〜2019）">
+        <img src="images/okhi0221.jpg" alt="S2000 とデロリアンの3DCG" loading="lazy">
+        <figcaption>Blender — S2000 とデロリアン</figcaption>
+      </button>
+      <button type="button" class="art art--wide" data-zoom="images/gunb.jpg" data-title="Blender — ゴム鉄砲3号（2017〜2019）">
+        <img src="images/gunb.jpg" alt="ゴム鉄砲3号の3DCG" loading="lazy">
+        <figcaption>Blender — ゴム鉄砲3号</figcaption>
+      </button>
+      <button type="button" class="art" data-zoom="images/utyuuhuku.png" data-title="Blender — 宇宙服（2017〜2019）">
+        <img src="images/utyuuhuku.png" alt="宇宙服の3DCG" loading="lazy">
+        <figcaption>Blender — 宇宙服</figcaption>
       </button>
     </div>
+  </div>
+</section>
+
+<!-- ================= HISTORY ================= -->
+<section id="history">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div>
+        <div class="sec-head__num"><span class="cube cube--cyan"></span>04 / CAREER</div>
+        <h2>History</h2>
+      </div>
+      <p>これまでの活動・受賞・発表など。</p>
+    </div>
+    <ol class="timeline reveal">
+        <li class="tl"><span class="cube cube--pink"></span>
+          <time>NOW</time>
+          <h3>『もちもちほっぺファイターズ』プログラマとして開発参加</h3>
+          <p>トリッカル二次創作の2D対戦格闘ゲーム。Steam ストアページ公開中。</p>
+        </li>
+        <li class="tl"><span class="cube cube--cyan"></span>
+          <time>2023.12</time>
+          <h3><a href="https://sites.google.com/view/dialogrobotcompe3/home" target="_blank" rel="noopener">対話ロボットコンペティション 2023（DRC2023）入賞</a></h3>
+          <p>大学の学生チームで出場。電大ニュース：<a href="https://www.dendai.ac.jp/dendai-people/20240112-02.html" target="_blank" rel="noopener">情報システム工学専攻と情報システム工学科の学生チームがDRC2023にて入賞</a></p>
+        </li>
+        <li class="tl"><span class="cube cube--cyan"></span>
+          <time>2023.12</time>
+          <h3><a href="https://arxiv.org/abs/2312.13715" target="_blank" rel="noopener">論文「Meta-control of Dialogue Systems Using Large Language Models」</a></h3>
+          <p>arXiv で公開。</p>
+        </li>
+        <li class="tl"><span class="cube cube--sand"></span>
+          <time>2023.03</time>
+          <h3><a href="https://docs.google.com/file/d/1-rnm3D5w74p4SxOjciz7BmjI1Y-65OsU/edit" target="_blank" rel="noopener">寄稿「遊び手の壁を乗り越えろ ～HyperNova v1.20の軌跡～」</a></h3>
+        </li>
+        <li class="tl"><span class="cube cube--sand"></span>
+          <time>2023.03</time>
+          <h3><a href="https://game.creators-guild.com/g4c/23870/" target="_blank" rel="noopener">第16回 GAME^3 に出展</a></h3>
+          <p>ゲームクリエイターズギルドの出展レポートで紹介。</p>
+        </li>
+        <li class="tl"><span class="cube"></span>
+          <time>2022.12</time>
+          <h3><a href="https://tdusrc.booth.pm/items/4454662" target="_blank" rel="noopener">コミックマーケット C101 出展（ソフトウェア研究部）</a></h3>
+        </li>
+        <li class="tl"><span class="cube"></span>
+          <time>2022.08</time>
+          <h3><a href="https://tdusrc.booth.pm/items/4118770" target="_blank" rel="noopener">コミックマーケット C100 出展（ソフトウェア研究部）</a></h3>
+        </li>
+        <li class="tl"><span class="cube"></span>
+          <time>2022.07</time>
+          <h3>ゲームクリエイター甲子園2022 ゲスト審査員賞</h3>
+          <p>電大ニュース：<a href="https://www.dendai.ac.jp/dendai-people/20230320-02.html" target="_blank" rel="noopener">本学学生のチームが「ゲームクリエイター甲子園2022」にて受賞</a></p>
+        </li>
+        <li class="tl"><span class="cube cube--cyan"></span>
+          <time>2022.06</time>
+          <h3><a href="https://store.steampowered.com/app/1977840/" target="_blank" rel="noopener">HyperNova を Steam で配信開始</a></h3>
+        </li>
+        <li class="tl"><span class="cube"></span>
+          <time>2022.04</time>
+          <h3>ソフトウェア研究部 プログラミング班 班長（〜2023.03）</h3>
+        </li>
+        <li class="tl"><span class="cube"></span>
+          <time>2021</time>
+          <h3>個人開発スタジオ「KuriTaro Lab」として活動開始</h3>
+        </li>
+        <li class="tl"><span class="cube cube--sand"></span>
+          <time>2020.04</time>
+          <h3>東京電機大学 システムデザイン工学部 情報システム工学科（〜2024.03）</h3>
+          <p>プログラミング・データサイエンス・ネットワークを学ぶ。在学中はソフトウェア研究部に所属（2020.06〜2023.03）。</p>
+        </li>
+    </ol>
   </div>
 </section>
 
@@ -380,12 +485,13 @@
   <div class="wrap">
     <div class="sec-head reveal">
       <div>
-        <div class="sec-head__num">04 / SLIDES</div>
+        <div class="sec-head__num"><span class="cube cube--cyan"></span>05 / SLIDES</div>
         <h2>Talks</h2>
       </div>
       <p>LT・発表で使ったスライド。クリックでその場で開きます。</p>
     </div>
     <ul class="talks reveal">
+      <li><button type="button" class="talk" data-title="暇を持て余した社会人が同人格ゲーを作るまで" data-embed="https://docs.google.com/presentation/d/1e-jiB_7ciDwXQ9C8k6115Sf0jSQPSOt3udgKcWosl9s/embed?start=false&amp;loop=false&amp;delayms=3000"><time>2026.10.25</time><span>暇を持て余した社会人が同人格ゲーを作るまで</span><i>OPEN ↗</i></button></li>
       <li><button type="button" class="talk" data-title="HyperNova 1.20" data-embed="https://docs.google.com/presentation/d/e/2PACX-1vSSilpsfKDMbmN4m4Pt_7GCJ_vSRrpWx0GNRrpE0NYNyrusk-1zbraa51NB-lJXgg/embed?start=false&amp;loop=false&amp;delayms=3000"><time>2023.03.16</time><span>HyperNova 1.20</span><i>OPEN ↗</i></button></li>
       <li><button type="button" class="talk" data-title="2022-11-20 成果物" data-embed="https://docs.google.com/presentation/d/e/2PACX-1vS7Jv5NmeLUywNi1RQy-GqjB5GjDQCXd8xtmpkA-bM36zeGRvi4t_iEi7-459Xi4A/embed?start=false&amp;loop=false&amp;delayms=3000"><time>2022.11.20</time><span>成果物発表</span><i>OPEN ↗</i></button></li>
       <li><button type="button" class="talk" data-title="HyperNovaを作ってみて" data-embed="https://docs.google.com/presentation/d/e/2PACX-1vRTbHp8eXV44dw0fTR1Ob_OPR3oAbJtKW_6f9tp0NsdACz72Jz3Is-dgnpiFnl0JQ/embed?start=false&amp;loop=false&amp;delayms=3000"><time>2022.11.15</time><span>HyperNovaを作ってみて</span><i>OPEN ↗</i></button></li>
@@ -401,7 +507,7 @@
   <div class="wrap">
     <div class="sec-head reveal">
       <div>
-        <div class="sec-head__num">05 / PROFILE</div>
+        <div class="sec-head__num"><span class="cube"></span>06 / PROFILE</div>
         <h2>About</h2>
       </div>
     </div>
@@ -409,9 +515,9 @@
       <img class="avatar" src="images/6CA82A31-4307-4B46-A3B1-1C09C468A426_1_105_c.jpeg" alt="KuriTaro のアイコン" loading="lazy">
       <div>
         <h3>KuriTaro</h3>
+        <p class="catch">創作が好き。</p>
         <p>
-          埼玉県出身。情報工学とデータサイエンスを学び、Unity / C# を中心にゲームを作っているプログラマ。3DCG制作も好き。<br>
-          現在はトリッカルの二次創作対戦格闘ゲーム『もちもちほっぺファイターズ』のプログラマとして開発に参加中。
+          埼玉県出身のゲームプログラマ。Unity / C# を中心に、個人開発スタジオ「KuriTaro Lab」として、ときには友人とチームを組んでゲームを作っています。3DCG制作も好き。
         </p>
         <div class="skills">
           <span class="chip chip--accent">C#</span>
@@ -420,12 +526,15 @@
           <span class="chip">C</span>
           <span class="chip">Java</span>
           <span class="chip">Python</span>
+          <span class="chip">Go</span>
+          <span class="chip">機械学習</span>
           <span class="chip">Pico-8</span>
           <span class="chip">Blender</span>
         </div>
         <div class="links-grid">
           <a href="https://x.com/S_KuriKun" target="_blank" rel="noopener"><span><small>X</small>@S_KuriKun</span><span class="arrow">↗</span></a>
           <a href="https://github.com/kuritaro1122" target="_blank" rel="noopener"><span><small>GitHub</small>kuritaro1122</span><span class="arrow">↗</span></a>
+          <a href="https://www.wantedly.com/id/kotaro_shukuri" target="_blank" rel="noopener"><span><small>Wantedly</small>プロフィール</span><span class="arrow">↗</span></a>
           <a href="https://kuri-taro.booth.pm" target="_blank" rel="noopener"><span><small>BOOTH</small>kuri-taro</span><span class="arrow">↗</span></a>
           <a href="https://www.lexaloffle.com/bbs/?uid=45924" target="_blank" rel="noopener"><span><small>Pico-8</small>Lexaloffle BBS</span><span class="arrow">↗</span></a>
         </div>
@@ -436,6 +545,7 @@
 
 </main>
 
+<div class="ground" aria-hidden="true"></div>
 <footer>
   <div class="wrap">
     <span>© 2021–<span id="year">2026</span> KuriTaro</span>
@@ -452,5 +562,6 @@
 </dialog>
 
 <script src="assets/main.js"></script>
+<script src="assets/voxel-hero.js"></script>
 </body>
 </html>

@@ -1,6 +1,10 @@
 // KuriTaro Lab — small interactions (filter, lightbox, slide viewer, reveal)
 (() => {
   document.documentElement.classList.add("js");
+
+  // iso cube icons
+  const CUBE = '<svg viewBox="0 0 22 24" aria-hidden="true"><path d="M11 0 22 6 11 12 0 6Z" fill="var(--t)"/><path d="M0 6 11 12V24L0 18Z" fill="var(--l)"/><path d="M22 6 11 12V24L22 18Z" fill="var(--r)"/></svg>';
+  document.querySelectorAll(".cube:empty").forEach((el) => { el.innerHTML = CUBE; });
   const nav = document.querySelector(".nav");
   const onScroll = () => nav.classList.toggle("scrolled", window.scrollY > 20);
   onScroll();
