@@ -7,10 +7,11 @@
 //   ]'></canvas>
 // Per-model options (units = voxels, y = up):
 //   x / y / z   offset from the centre
-//   bob         up-and-down float amplitude
+//   bob         up-and-down float amplitude; bobSpeed (rad/s, default 1.6)
 //   orbit       circle the centre at this radius; speed (rad/s, default 0.4), phase (degrees)
 //   forward     "+x" "-x" "+y" "-y" "+z" "-z": the model's front; an orbiting model then
 //               turns to face the way it is moving
+//   roll        spin around that front axis (rad/s; needs forward)
 // {"builtin": "island", "radius": 12} adds the procedural floating island.
 // If no models are listed or loading fails, the built-in island scene is shown.
 (() => {
@@ -226,7 +227,7 @@
   // =========================================================
   // scene objects
   // =========================================================
-  const DIRS = { px: [1, 0, 0], nx: [-1, 0, 0], py: [0, 1, 0], pz: [0, 0, 1], nz: [0, 0, -1] };
+  const DIRS = { px: [1, 0, 0], nx: [-1, 0, 0], py: [0, 1, 0], pz: [0, 0, 1], nz: [0, 0, -1], ny: [0, -1, 0] };
   // 90° turns that bring each axis to +x (site axes, y = up)
   const TO_PX = {
     "+x": (v) => [v.x, v.y, v.z],
@@ -250,19 +251,23 @@
       }
       if (open) { prep(v); visible.push(v); } // fully enclosed voxels are never drawn
     }
-    let rad = 0;
-    for (const v of visible) rad = Math.max(rad, Math.hypot(v.x, v.z) + 0.9);
+    let rad = 0, rad3 = 0;
+    for (const v of visible) {
+      rad = Math.max(rad, Math.hypot(v.x, v.z) + 0.9);
+      rad3 = Math.max(rad3, Math.hypot(v.x, v.y, v.z) + 0.9);
+    }
+    const roll = turn ? opt.roll || 0 : 0;
     return {
-      voxels: visible, rad,
-      x: opt.x || 0, y: opt.y || 0, z: opt.z || 0, bob: opt.bob || 0,
+      voxels: visible, rad: roll ? rad3 : rad, rad3, roll,
+      x: opt.x || 0, y: opt.y || 0, z: opt.z || 0, bob: opt.bob || 0, bobSpeed: opt.bobSpeed ?? 1.6,
       orbit: opt.orbit || 0, speed: opt.speed ?? 0.4, phase: ((opt.phase || 0) * Math.PI) / 180,
       face: !!turn,
-      cs: { cx: new Float32Array(8), cy: new Float32Array(8), vis: [true, true, true, true, true] },
+      cs: { cx: new Float32Array(8), cy: new Float32Array(8), vis: [true, true, true, true, true, false], tone: [0, 1, 2, 3, 4, 5], m: new Float32Array(9), rolled: !!roll },
     };
   }
   // current offset of an object at time t (orbiting objects circle the centre)
   function place(o, t) {
-    const bob = reduce || !o.bob ? 0 : Math.sin(t * 1.6 + o.phase) * o.bob;
+    const bob = reduce || !o.bob ? 0 : Math.sin(t * o.bobSpeed + o.phase) * o.bob;
     if (!o.orbit) return [o.x, o.y + bob, o.z];
     const a = o.phase + (reduce ? 0 : t * o.speed);
     return [o.x + Math.cos(a) * o.orbit, o.y + bob, o.z + Math.sin(a) * o.orbit];
@@ -294,7 +299,10 @@
     rMax = 1; yMin = Infinity; yMax = -Infinity;
     for (const o of objects) {
       rMax = Math.max(rMax, Math.hypot(o.x, o.z) + o.orbit + o.rad);
-      for (const v of o.voxels) {
+      if (o.roll) {
+        yMin = Math.min(yMin, o.y - o.bob - o.rad3);
+        yMax = Math.max(yMax, o.y + o.bob + o.rad3);
+      } else for (const v of o.voxels) {
         yMin = Math.min(yMin, v.y + o.y - o.bob - 0.5);
         yMax = Math.max(yMax, v.y + o.y + o.bob + 0.5);
       }
@@ -307,7 +315,7 @@
   // renderer
   // =========================================================
   const shadeCache = new Map();
-  const SHADE = { py: 1, px: 0.62, nx: 0.86, pz: 0.74, nz: 0.9 };
+  const SHADE = { py: 1, px: 0.62, nx: 0.86, pz: 0.74, nz: 0.9, ny: 0.5 };
   function shade(hex, face, glow) {
     const k = hex + face + (glow ? "g" : "");
     let s = shadeCache.get(k);
@@ -337,28 +345,51 @@
   }
 
   // per-voxel shaded colours + hidden-face bitmask, computed once
-  // face order: 0 top(py) 1 px 2 nx 3 pz 4 nz
+  // face order: 0 top(py) 1 px 2 nx 3 pz 4 nz 5 bottom(ny, only seen on rolling objects)
   function prep(v) {
     const g = v.glow;
-    v.sh = [shade(v.c, "py", g), shade(v.c, "px", g), shade(v.c, "nx", g), shade(v.c, "pz", g), shade(v.c, "nz", g)];
+    v.sh = [shade(v.c, "py", g), shade(v.c, "px", g), shade(v.c, "nx", g), shade(v.c, "pz", g), shade(v.c, "nz", g), shade(v.c, "ny", g)];
     const h = v.hide || {};
-    v.m = (h.py ? 1 : 0) | (h.px ? 2 : 0) | (h.nx ? 4 : 0) | (h.pz ? 8 : 0) | (h.nz ? 16 : 0);
+    v.m = (h.py ? 1 : 0) | (h.px ? 2 : 0) | (h.nx ? 4 : 0) | (h.pz ? 8 : 0) | (h.nz ? 16 : 0) | (h.ny ? 32 : 0);
   }
   // cube corner index = (x>0) | (y>0)<<1 | (z>0)<<2
-  const FACE = [[2, 3, 7, 6], [1, 3, 7, 5], [0, 2, 6, 4], [4, 5, 7, 6], [0, 1, 3, 2]];
+  const FACE = [[2, 3, 7, 6], [1, 3, 7, 5], [0, 2, 6, 4], [4, 5, 7, 6], [0, 1, 3, 2], [0, 1, 5, 4]];
+  const NORMAL = [[0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, -1, 0]];
   const DRAW_ORDER = [1, 2, 3, 4, 0]; // sides first, top last
-  const GROW = 1.05;                  // slight overlap hides seams without stroking
+  const ROLL_ORDER = [0, 1, 2, 3, 4, 5];
+  const SEAM_PX = 0.7;                // overlap in CSS px so anti-aliased face edges never let the background through
   const cxs = new Float32Array(8), cys = new Float32Array(8);
   const baseCS = { cx: cxs, cy: cys, vis: [true, true, true, true, true] };
   // project the 8 corners of a unit cube seen at angle a
   function corners(cs, a) {
     const c = Math.cos(a), s = Math.sin(a);
+    const h = 0.5 + SEAM_PX / S;
     for (let i = 0; i < 8; i++) {
-      const x = (i & 1 ? 0.5 : -0.5) * GROW, y = (i & 2 ? 0.5 : -0.5) * GROW, z = (i & 4 ? 0.5 : -0.5) * GROW;
+      const x = i & 1 ? h : -h, y = i & 2 ? h : -h, z = i & 4 ? h : -h;
       cs.cx[i] = (x * c - z * s) * S;
       cs.cy[i] = (-y * cp + (x * s + z * c) * sp) * S;
     }
     cs.vis[1] = s > 0; cs.vis[2] = s < 0; cs.vis[3] = c > 0; cs.vis[4] = c < 0;
+  }
+
+  // corners of a unit cube under model rotation m (3x3, row-major), seen at angle a;
+  // also which faces point at the camera and which world-axis shade each face takes
+  function cornersRot(cs, m, a) {
+    const c = Math.cos(a), s = Math.sin(a), h = 0.5 + SEAM_PX / S;
+    for (let i = 0; i < 8; i++) {
+      const x = i & 1 ? h : -h, y = i & 2 ? h : -h, z = i & 4 ? h : -h;
+      const X = m[0] * x + m[1] * y + m[2] * z, Y = m[3] * x + m[4] * y + m[5] * z, Z = m[6] * x + m[7] * y + m[8] * z;
+      cs.cx[i] = (X * c - Z * s) * S;
+      cs.cy[i] = (-Y * cp + (X * s + Z * c) * sp) * S;
+    }
+    const vx = s * cp, vy = sp, vz = c * cp; // towards the camera
+    for (let f = 0; f < 6; f++) {
+      const [nx, ny, nz] = NORMAL[f];
+      const X = m[0] * nx + m[1] * ny + m[2] * nz, Y = m[3] * nx + m[4] * ny + m[5] * nz, Z = m[6] * nx + m[7] * ny + m[8] * nz;
+      cs.vis[f] = X * vx + Y * vy + Z * vz > 1e-4;
+      const ax = Math.abs(X), ay = Math.abs(Y), az = Math.abs(Z);
+      cs.tone[f] = ay >= ax && ay >= az ? (Y > 0 ? 0 : 5) : ax >= az ? (X > 0 ? 1 : 2) : (Z > 0 ? 3 : 4);
+    }
   }
 
   // Static objects (no orbit / bob) are painted once into an offscreen layer and only
@@ -380,7 +411,20 @@
       const [ox, oy, oz] = place(o, t);
       const ref = (ox * s + oz * c) * cp + oy * sp;
       const vs = o.voxels;
-      if (o.face) {
+      if (o.roll) {
+        // roll about the front (+x) axis, then turn to the heading
+        const yaw = yawOf(o, t), yc = Math.cos(yaw), ys = Math.sin(yaw);
+        const r = reduce ? 0 : t * o.roll, rc = Math.cos(r), rs = Math.sin(r);
+        const m = o.cs.m;
+        m[0] = yc; m[1] = -ys * rs; m[2] = -ys * rc;
+        m[3] = 0;  m[4] = rc;       m[5] = -rs;
+        m[6] = ys; m[7] = yc * rs;  m[8] = yc * rc;
+        cornersRot(o.cs, m, theta);
+        for (let i = 0; i < vs.length; i++) {
+          const v = vs[i];
+          push(v, m[0] * v.x + m[1] * v.y + m[2] * v.z + ox, m[3] * v.x + m[4] * v.y + m[5] * v.z + oy, m[6] * v.x + m[7] * v.y + m[8] * v.z + oz, 1, ref, o.cs);
+        }
+      } else if (o.face) {
         const yaw = yawOf(o, t), yc = Math.cos(yaw), ys = Math.sin(yaw);
         corners(o.cs, theta + yaw);
         for (let i = 0; i < vs.length; i++) {
@@ -406,8 +450,10 @@
       const it = list[i], v = it.v, k = it.k, cs = it.cs, X = cs.cx, Y = cs.cy;
       const sx = cx + (it.x * c - it.z * s) * S;
       const sy = cy + (-it.y * cp + (it.x * s + it.z * c) * sp) * S;
-      for (let j = 0; j < 5; j++) {
-        const f = DRAW_ORDER[j];
+      const rolled = cs.rolled === true;
+      const order = rolled ? ROLL_ORDER : DRAW_ORDER;
+      for (let j = 0; j < order.length; j++) {
+        const f = order[j];
         if (!cs.vis[f] || v.m & (1 << f)) continue;
         const q = FACE[f];
         g.beginPath();
@@ -416,7 +462,7 @@
         g.lineTo(sx + X[q[2]] * k, sy + Y[q[2]] * k);
         g.lineTo(sx + X[q[3]] * k, sy + Y[q[3]] * k);
         g.closePath();
-        g.fillStyle = v.sh[f];
+        g.fillStyle = v.sh[rolled ? cs.tone[f] : f];
         g.fill();
       }
     }
