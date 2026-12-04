@@ -577,30 +577,42 @@
   // interaction + loop
   // =========================================================
   let dragging = false, lastX = 0, vel = 0, time = 0;
-  let taps = [], down = null;
-  canvas.addEventListener("pointerdown", (e) => {
-    dragging = true; lastX = e.clientX; vel = 0;
-    down = { x: e.clientX, y: e.clientY, t: performance.now() };
-    canvas.setPointerCapture(e.pointerId);
-  });
-  // secret: five quick taps toggle the golem battle. Counted on release (a real user
-  // gesture on iOS, so the BGM may start) and only for taps, not drags.
-  canvas.addEventListener("pointerup", (e) => {
-    if (!down) return;
+  let taps = [];
+  const countTap = () => {
     const now = performance.now();
-    const tap = Math.hypot(e.clientX - down.x, e.clientY - down.y) < 12 && now - down.t < 400;
-    down = null;
-    if (!tap) return;
     taps = taps.filter((x) => now - x < 1600);
     taps.push(now);
     if (taps.length >= 5) { taps = []; toggleBattle(); }
+  };
+  // secret: five quick taps toggle the golem battle. Counted on release, and only for
+  // taps, not drags. Mouse/pen use pointer events; touch uses touch events, because iOS
+  // swallows pointerup for fast repeated taps (it treats them as a double-tap gesture).
+  let down = null;
+  canvas.addEventListener("pointerdown", (e) => {
+    dragging = true; lastX = e.clientX; vel = 0;
+    down = e.pointerType === "touch" ? null : { x: e.clientX, y: e.clientY, t: performance.now() };
+    try { canvas.setPointerCapture(e.pointerId); } catch {}
   });
-  // stop iOS Safari from zooming on quick repeated taps
-  let lastTouch = 0;
+  canvas.addEventListener("pointerup", (e) => {
+    if (!down || e.pointerType === "touch") return;
+    const tap = Math.hypot(e.clientX - down.x, e.clientY - down.y) < 12 && performance.now() - down.t < 400;
+    down = null;
+    if (tap) countTap();
+  });
+  let touch = null, lastTouch = 0;
+  canvas.addEventListener("touchstart", (e) => {
+    const p = e.changedTouches[0];
+    touch = e.touches.length === 1 ? { x: p.clientX, y: p.clientY, t: performance.now() } : null;
+  }, { passive: true });
   canvas.addEventListener("touchend", (e) => {
     const now = performance.now();
-    if (now - lastTouch < 500) e.preventDefault();
+    if (now - lastTouch < 500) e.preventDefault(); // stop iOS double-tap zoom
     lastTouch = now;
+    if (!touch) return;
+    const p = e.changedTouches[0];
+    const tap = Math.hypot(p.clientX - touch.x, p.clientY - touch.y) < 12 && now - touch.t < 400;
+    touch = null;
+    if (tap) countTap(); // touchend is a user gesture on iOS, so the BGM may start here
   }, { passive: false });
   canvas.addEventListener("pointermove", (e) => {
     if (!dragging) return;
