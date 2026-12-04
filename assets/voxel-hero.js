@@ -771,7 +771,12 @@
     }
     busy = true;
     try {
-      if (!bgm) { bgm = new Audio("assets/audio/furious-golem.mp3"); bgm.loop = true; bgm.volume = 0.45; }
+      if (!bgm) {
+        // iOS (Safari 17+): play as "ambient" audio, so the BGM follows the silent switch
+        // and mixes with whatever else is playing
+        try { if (navigator.audioSession) navigator.audioSession.type = "ambient"; } catch {}
+        bgm = new Audio("assets/audio/furious-golem.mp3"); bgm.loop = true; bgm.volume = 0.45;
+      }
       bgm.play().catch(() => {});
       if (!battle) battle = await buildBattle();
       saved = objects; objects = battle;
