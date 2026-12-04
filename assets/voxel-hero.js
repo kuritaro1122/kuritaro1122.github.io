@@ -472,8 +472,8 @@
     if (!dragging) return;
     const dx = e.clientX - lastX;
     lastX = e.clientX;
-    theta += dx * 0.01;
-    vel = dx * 0.01;
+    theta -= dx * 0.01;
+    vel = -dx * 0.01;
     if (reduce) draw(0);
   });
   const end = () => { dragging = false; };
