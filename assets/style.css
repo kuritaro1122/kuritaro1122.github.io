@@ -404,10 +404,21 @@ section { padding: 96px 0; }
 .card--wide { grid-column: span 6; }
 .card[hidden] { display: none; }
 .card__img { position: relative; aspect-ratio: 16 / 10; overflow: hidden; background: #000; border-bottom: 2px solid var(--line); }
-.card__img img { width: 100%; height: 100%; object-fit: cover; transition: opacity .3s; }
+.card__img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .card__img img.contain { object-fit: contain; } /* GIF captures are downscaled: keep smooth sampling so dithering does not turn into false colours */
-.card__img img + img { position: absolute; inset: 0; opacity: 0; }
-.card:hover .card__img img + img { opacity: 1; }
+/* screenshot sets: hover cycles through them, click opens the gallery */
+.card__img[data-shots] { cursor: zoom-in; }
+.card__img[data-shots] img { opacity: 0; transition: opacity .6s; }
+.card__img[data-shots] img.on { opacity: 1; }
+.card__img[data-shots]:focus-visible { outline: 2px solid var(--lime); outline-offset: -4px; }
+.card__dots { position: absolute; right: 10px; top: 10px; z-index: 2; display: flex; gap: 5px; }
+.card__dots button {
+  width: 12px; height: 12px; padding: 0; cursor: pointer;
+  border: 2px solid var(--text); background: rgba(12, 14, 26, .65);
+  transition: background .15s, border-color .15s;
+}
+.card__dots button:hover { border-color: var(--lime); }
+.card__dots button[aria-current="true"] { background: var(--lime); border-color: var(--lime); }
 .card__badge { position: absolute; top: 10px; left: 10px; z-index: 2; }
 .card__body { padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
 .card__meta { display: flex; justify-content: space-between; gap: 8px; font-family: var(--pixel); font-size: 12px; color: var(--muted); }
@@ -571,6 +582,25 @@ dialog::backdrop { background: rgba(5, 6, 14, .85); backdrop-filter: blur(4px); 
 }
 .dialog__close:hover { border-color: var(--lime); color: var(--lime); }
 .dialog__content img { width: 100%; max-height: calc(100svh - 110px); object-fit: contain; background: #000; }
+.gallery__stage { position: relative; background: #000; }
+.dialog__content .gallery__stage img { display: block; max-height: calc(100svh - 190px); }
+.gallery__nav {
+  position: absolute; top: 50%; transform: translateY(-50%); z-index: 1;
+  width: 44px; height: 44px; padding: 0; cursor: pointer;
+  font-family: var(--pixel); font-size: 18px; color: var(--text);
+  background: rgba(12, 14, 26, .7); border: 2px solid var(--line);
+}
+.gallery__nav:hover { border-color: var(--lime); color: var(--lime); }
+.gallery__nav--prev { left: 10px; }
+.gallery__nav--next { right: 10px; }
+.gallery__strip { display: flex; gap: 8px; padding: 10px; overflow-x: auto; border-top: 2px solid var(--line); }
+.gallery__strip button {
+  flex: 0 0 auto; width: 112px; aspect-ratio: 16 / 9; padding: 0; cursor: pointer;
+  border: 2px solid var(--line); background: #000; opacity: .5; transition: opacity .15s, border-color .15s;
+}
+.gallery__strip button:hover { opacity: .85; }
+.gallery__strip button[aria-current="true"] { border-color: var(--lime); opacity: 1; }
+.dialog__content .gallery__strip img { width: 100%; height: 100%; max-height: none; object-fit: cover; }
 .dialog__content iframe { width: 100%; aspect-ratio: 16 / 9; border: 0; display: block; background: #000; }
 
 /* ---------- reveal (block drop-in) ---------- */

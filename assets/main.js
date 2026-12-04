@@ -1,4 +1,4 @@
-// KuriTaro Lab — small interactions (filter, lightbox, slide viewer, reveal)
+// KuriTaro Lab — small interactions (filter, lightbox, screenshot gallery, slide viewer, reveal)
 (() => {
   document.documentElement.classList.add("js");
 
@@ -53,6 +53,115 @@
       f.allow = "autoplay; encrypted-media; picture-in-picture";
       open(el.dataset.title || "", f);
     });
+  });
+
+  // ---- work screenshots: hover slideshow + gallery ----
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const thumbOf = (f) => "images/thumbs/" + f.replace(/\.[^.]+$/, ".jpg");
+  const el = (tag, cls, text) => {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text) n.textContent = text;
+    return n;
+  };
+  let galleryKeys = null;
+  dlg.addEventListener("keydown", (e) => { if (galleryKeys) galleryKeys(e); });
+  dlg.addEventListener("close", () => { galleryKeys = null; });
+
+  const openGallery = (name, shots, start) => {
+    const n = shots.length;
+    const wrap = el("div", "gallery");
+    const stage = el("div", "gallery__stage");
+    const big = new Image();
+    big.alt = name;
+    const prev = el("button", "gallery__nav gallery__nav--prev", "◀");
+    const next = el("button", "gallery__nav gallery__nav--next", "▶");
+    prev.type = next.type = "button";
+    prev.setAttribute("aria-label", "前の画像");
+    next.setAttribute("aria-label", "次の画像");
+    stage.append(big, prev, next);
+    const strip = el("div", "gallery__strip");
+    const tiles = shots.map((f, i) => {
+      const b = el("button");
+      b.type = "button";
+      b.setAttribute("aria-label", `${name} ${i + 1} / ${n}`);
+      const t = new Image();
+      t.src = thumbOf(f);
+      t.alt = "";
+      b.append(t);
+      b.addEventListener("click", () => go(i));
+      strip.append(b);
+      return b;
+    });
+    wrap.append(stage, strip);
+    let i = 0;
+    const go = (k) => {
+      i = (k + n) % n;
+      big.src = "images/" + shots[i];
+      title.textContent = `${name}  ${i + 1} / ${n}`;
+      tiles.forEach((b, j) => b.setAttribute("aria-current", String(j === i)));
+      tiles[i].scrollIntoView({ block: "nearest", inline: "nearest" });
+    };
+    prev.addEventListener("click", () => go(i - 1));
+    next.addEventListener("click", () => go(i + 1));
+    open(name, wrap);
+    galleryKeys = (e) => {
+      if (e.key === "ArrowLeft") { e.preventDefault(); go(i - 1); }
+      if (e.key === "ArrowRight") { e.preventDefault(); go(i + 1); }
+    };
+    go(start);
+  };
+
+  document.querySelectorAll(".card__img[data-shots]").forEach((box) => {
+    const shots = box.dataset.shots.trim().split(/\s+/);
+    const card = box.closest(".card");
+    const name = card.querySelector("h3").textContent.trim();
+    const imgs = [box.querySelector("img")];
+    const dots = el("div", "card__dots");
+    let cur = 0;
+    let timer = 0;
+    const loadAll = () => {
+      if (imgs.length > 1) return;
+      shots.slice(1).forEach((f) => {
+        const im = new Image();
+        im.src = thumbOf(f);
+        im.alt = "";
+        im.decoding = "async";
+        box.insertBefore(im, dots);
+        imgs.push(im);
+      });
+    };
+    const show = (k) => {
+      cur = (k + shots.length) % shots.length;
+      imgs.forEach((im, j) => im.classList.toggle("on", j === cur));
+      [...dots.children].forEach((d, j) => d.setAttribute("aria-current", String(j === cur)));
+    };
+    const stop = () => { clearTimeout(timer); timer = 0; };
+    const step = (delay) => { timer = setTimeout(() => { show(cur + 1); step(2600); }, delay); };
+    shots.forEach((_, i) => {
+      const d = el("button");
+      d.type = "button";
+      d.setAttribute("aria-label", `${name} ${i + 1} / ${shots.length}`);
+      d.addEventListener("click", (e) => { e.stopPropagation(); stop(); loadAll(); show(i); });
+      dots.append(d);
+    });
+    box.append(dots);
+    show(0);
+
+    box.tabIndex = 0;
+    box.setAttribute("role", "button");
+    box.setAttribute("aria-label", `${name} のスクリーンショットを見る（${shots.length}枚）`);
+    box.addEventListener("click", () => openGallery(name, shots, cur));
+    box.addEventListener("keydown", (e) => {
+      if (e.target === box && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); openGallery(name, shots, cur); }
+    });
+    card.addEventListener("mouseenter", () => {
+      loadAll();
+      if (reduceMotion) return;
+      stop();
+      step(500);
+    });
+    card.addEventListener("mouseleave", () => { stop(); show(0); });
   });
 
   // ---- reveal on scroll ----
