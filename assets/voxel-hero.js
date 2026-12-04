@@ -590,11 +590,12 @@
   let down = null;
   canvas.addEventListener("pointerdown", (e) => {
     dragging = true; lastX = e.clientX; vel = 0;
-    setupAudio(); preload().catch(() => {}); // get the secret battle ready before the fifth tap
+    freshAudio(); preload().catch(() => {}); // get the secret battle ready before the fifth tap
     down = e.pointerType === "touch" ? null : { x: e.clientX, y: e.clientY, t: performance.now() };
     try { canvas.setPointerCapture(e.pointerId); } catch {}
   });
   canvas.addEventListener("pointerup", (e) => {
+    if (e.pointerType !== "touch" && bgmSilentlyBroken()) reviveBgm(); // a tap may restart sound
     if (!down || e.pointerType === "touch") return;
     const tap = Math.hypot(e.clientX - down.x, e.clientY - down.y) < 12 && performance.now() - down.t < 400;
     down = null;
@@ -602,7 +603,7 @@
   });
   let touch = null, lastTouch = 0;
   canvas.addEventListener("touchstart", (e) => {
-    setupAudio(); preload().catch(() => {});
+    freshAudio(); preload().catch(() => {});
     const p = e.changedTouches[0];
     touch = e.touches.length === 1 ? { x: p.clientX, y: p.clientY, t: performance.now() } : null;
   }, { passive: true });
@@ -610,6 +611,7 @@
     const now = performance.now();
     if (now - lastTouch < 500) e.preventDefault(); // stop iOS double-tap zoom
     lastTouch = now;
+    if (bgmSilentlyBroken()) reviveBgm(); // touchend is a user gesture, so iOS lets the sound restart here
     if (!touch) return;
     const p = e.changedTouches[0];
     const tap = Math.hypot(p.clientX - touch.x, p.clientY - touch.y) < 12 && now - touch.t < 400;
@@ -689,6 +691,42 @@
     }
     if (!bgmGain) bgm.volume = BGM_VOL;
   }
+  // Leaving for another app interrupts iOS audio, and the old context and BGM element may never
+  // sound again. So after that they are thrown away and made afresh, from the next tap.
+  let stale = false;
+  function resetAudio() {
+    try { if (bgm) bgm.pause(); } catch {}
+    try { if (actx) actx.close(); } catch {}
+    bgm = null; actx = null; bgmGain = null; warnSrc = null; // warnBuf is plain data, it works in a new context
+    stale = false;
+  }
+  const audioDead = () => stale || (actx && actx.state !== "running" && actx.state !== "suspended");
+  function freshAudio() { if (audioDead()) resetAudio(); setupAudio(); }
+  // during the battle: is the BGM really going?
+  const bgmSilentlyBroken = () => saved && !bgmPending && (stale || !bgm || bgm.paused || (actx && actx.state !== "running"));
+  // bring the BGM back (from a tap, or when the page comes back if the browser allows it)
+  function reviveBgm() {
+    session++; bgmPending = false;
+    stopWarning();
+    resetAudio(); setupAudio();
+    stale = true; // until it is known to be playing again
+    const ctxOk = actx ? actx.resume().then(() => actx && actx.state === "running") : Promise.resolve(true);
+    silenceBgm(false);
+    Promise.all([ctxOk, bgm.play().then(() => true)])
+      .then(([a, b]) => { if (a && b) stale = false; })
+      .catch(() => {});
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      if (!bgm) return;
+      session++; bgmPending = false;
+      stopWarning();
+      bgm.pause();
+      stale = true;
+    } else if (saved) {
+      reviveBgm(); // works where no tap is needed; otherwise the next tap on the scene does it
+    }
+  });
   const silenceBgm = (on) => { if (bgmGain) bgmGain.gain.value = on ? 0 : BGM_VOL; else bgm.muted = on; };
   async function decodeWarning() {
     if (warnBuf || !actx || !warnBytes) return;
@@ -843,7 +881,7 @@
     busy = true;
     const token = ++session;
     try {
-      setupAudio();
+      freshAudio();
       const ready = preload();
       // still inside the tap: unlock audio, as iOS only lets sound begin from a user gesture.
       // The BGM starts silent now and is turned up from the top once the warning ends.
