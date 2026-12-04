@@ -13,9 +13,23 @@
   <meta name="twitter:card" content="summary">
   <meta name="theme-color" content="#0b0a1f">
   <link rel="icon" href="images/6CA82A31-4307-4B46-A3B1-1C09C468A426_1_105_c.jpeg">
-  <link rel="preload" href="fonts/PixelMplus12-Regular.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="preload" href="fonts/PixelMplus12-Bold.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="fonts/PixelMplus12-Regular.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/PixelMplus12-Bold.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/PixelMplus10-Regular.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="assets/style.css">
+  <script>
+    // keep the page hidden until the pixel fonts are ready, so it appears all at once
+    (function () {
+      var root = document.documentElement;
+      if (!document.fonts || !document.fonts.load) return;
+      root.classList.add("fonts-loading");
+      var show = function () { root.classList.remove("fonts-loading"); };
+      setTimeout(show, 4000); // on a very slow line, don't hold the page forever
+      Promise.all(["16px PixelMplus", "16px PixelMplus12", "16px PixelMplus12B"].map(function (f) {
+        return document.fonts.load(f);
+      })).then(show, show);
+    })();
+  </script>
 </head>
 <body>
 

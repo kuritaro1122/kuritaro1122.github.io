@@ -590,12 +590,12 @@
   let down = null;
   canvas.addEventListener("pointerdown", (e) => {
     dragging = true; lastX = e.clientX; vel = 0;
-    freshAudio(); preload().catch(() => {}); // get the secret battle ready before the fifth tap
+    ensureCtx(); getReady().catch(() => {}); // load the secret battle and its sound before the fifth tap
     down = e.pointerType === "touch" ? null : { x: e.clientX, y: e.clientY, t: performance.now() };
     try { canvas.setPointerCapture(e.pointerId); } catch {}
   });
   canvas.addEventListener("pointerup", (e) => {
-    if (e.pointerType !== "touch" && bgmSilentlyBroken()) reviveBgm(); // a tap may restart sound
+    if (e.pointerType !== "touch" && soundBroken()) reviveBgm(); // a tap may restart sound
     if (!down || e.pointerType === "touch") return;
     const tap = Math.hypot(e.clientX - down.x, e.clientY - down.y) < 12 && performance.now() - down.t < 400;
     down = null;
@@ -603,7 +603,7 @@
   });
   let touch = null, lastTouch = 0;
   canvas.addEventListener("touchstart", (e) => {
-    freshAudio(); preload().catch(() => {});
+    ensureCtx(); getReady().catch(() => {});
     const p = e.changedTouches[0];
     touch = e.touches.length === 1 ? { x: p.clientX, y: p.clientY, t: performance.now() } : null;
   }, { passive: true });
@@ -611,7 +611,7 @@
     const now = performance.now();
     if (now - lastTouch < 500) e.preventDefault(); // stop iOS double-tap zoom
     lastTouch = now;
-    if (bgmSilentlyBroken()) reviveBgm(); // touchend is a user gesture, so iOS lets the sound restart here
+    if (soundBroken()) reviveBgm(); // touchend is a user gesture, so iOS lets the sound restart here
     if (!touch) return;
     const p = e.changedTouches[0];
     const tap = Math.hypot(p.clientX - touch.x, p.clientY - touch.y) < 12 && now - touch.t < 400;
@@ -653,12 +653,13 @@
   // secret: HyperNova ship vs the Ancient Golem, with its boss BGM
   // =========================================================
   let saved = null, battle = null, busy = false, session = 0, loading = null;
-  let actx = null, bgm = null, bgmGain = null, bgmPending = false;
-  let warnBytes = null, warnBuf = null, warnSrc = null;
+  // All sound is Web Audio, fully loaded and decoded before the battle appears. Once a tap has
+  // unlocked the context, sound can start later (the BGM after the warning) without another tap.
+  let actx = null, stale = false, decoding = null, bgmFetch = null;
+  let warnBytes = null, warnBuf = null, bgmBuf = null, warnSrc = null, bgmSrc = null;
   const BGM_VOL = 0.45, WARN_VOL = 0.6;
 
-  // Fetch what the battle needs ahead of time (once the page has settled), so the fifth tap
-  // can switch the scene and sound the warning at once, together.
+  // the battle's scene and the warning are small: fetch them once the page has settled
   function preload() {
     if (loading) return loading;
     const scene = battle ? Promise.resolve() : buildBattle().then((b) => { battle = b; });
@@ -672,90 +673,95 @@
     loading.catch(() => { loading = null; }); // let a later tap try again
     return loading;
   }
-  // Audio goes through Web Audio: once the context is unlocked by a tap, sound can start later
-  // (when the warning ends) without another tap, which iOS would otherwise refuse.
-  function setupAudio() {
-    if (bgm) return;
-    // iOS (Safari 17+): play as "ambient" audio, so the sound follows the silent switch
-    // and mixes with whatever else is playing
-    try { if (navigator.audioSession) navigator.audioSession.type = "ambient"; } catch {}
-    bgm = new Audio("assets/audio/furious-golem.mp3"); bgm.loop = true; bgm.preload = "auto";
-    const AC = window.AudioContext || window.webkitAudioContext;
-    try { actx = AC ? new AC() : null; } catch { actx = null; }
-    if (actx) {
-      try {
-        bgmGain = actx.createGain(); bgmGain.gain.value = 0;
-        actx.createMediaElementSource(bgm).connect(bgmGain);
-        bgmGain.connect(actx.destination);
-      } catch (e) { bgmGain = null; }
+  // the BGM is larger: fetch it once someone touches the scene
+  function fetchBgm() {
+    if (!bgmFetch) {
+      bgmFetch = fetch("assets/audio/furious-golem.mp3")
+        .then((r) => { if (!r.ok) throw new Error("BGM: HTTP " + r.status); return r.arrayBuffer(); });
+      bgmFetch.catch(() => { bgmFetch = null; });
     }
-    if (!bgmGain) bgm.volume = BGM_VOL;
+    return bgmFetch;
   }
-  // Leaving for another app interrupts iOS audio, and the old context and BGM element may never
-  // sound again. So after that they are thrown away and made afresh, from the next tap.
-  let stale = false;
-  function resetAudio() {
-    try { if (bgm) bgm.pause(); } catch {}
-    try { if (actx) actx.close(); } catch {}
-    bgm = null; actx = null; bgmGain = null; warnSrc = null; // warnBuf is plain data, it works in a new context
+  // Leaving for another app interrupts iOS audio, and that context may never sound again,
+  // so after that it is thrown away and a new one made. Decoded sounds carry over.
+  function ensureCtx() {
+    if (actx && (stale || actx.state === "closed" || actx.state === "interrupted")) {
+      stopAll();
+      try { actx.close(); } catch {}
+      actx = null;
+    }
     stale = false;
-  }
-  const audioDead = () => stale || (actx && actx.state !== "running" && actx.state !== "suspended");
-  function freshAudio() { if (audioDead()) resetAudio(); setupAudio(); }
-  // during the battle: is the BGM really going?
-  const bgmSilentlyBroken = () => saved && !bgmPending && (stale || !bgm || bgm.paused || (actx && actx.state !== "running"));
-  // bring the BGM back (from a tap, or when the page comes back if the browser allows it)
-  function reviveBgm() {
-    session++; bgmPending = false;
-    stopWarning();
-    resetAudio(); setupAudio();
-    stale = true; // until it is known to be playing again
-    const ctxOk = actx ? actx.resume().then(() => actx && actx.state === "running") : Promise.resolve(true);
-    silenceBgm(false);
-    Promise.all([ctxOk, bgm.play().then(() => true)])
-      .then(([a, b]) => { if (a && b) stale = false; })
-      .catch(() => {});
-  }
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden) {
-      if (!bgm) return;
-      session++; bgmPending = false;
-      stopWarning();
-      bgm.pause();
-      stale = true;
-    } else if (saved) {
-      reviveBgm(); // works where no tap is needed; otherwise the next tap on the scene does it
+    if (!actx) {
+      // iOS (Safari 17+): play as "ambient" audio, so the sound follows the silent switch
+      // and mixes with whatever else is playing
+      try { if (navigator.audioSession) navigator.audioSession.type = "ambient"; } catch {}
+      const AC = window.AudioContext || window.webkitAudioContext;
+      try { actx = AC ? new AC() : null; } catch { actx = null; }
     }
-  });
-  const silenceBgm = (on) => { if (bgmGain) bgmGain.gain.value = on ? 0 : BGM_VOL; else bgm.muted = on; };
-  async function decodeWarning() {
-    if (warnBuf || !actx || !warnBytes) return;
-    const ab = warnBytes; warnBytes = null;
-    try { warnBuf = await new Promise((res, rej) => actx.decodeAudioData(ab, res, rej)); }
-    catch (e) { console.warn("voxel: warning sound unavailable", e); }
+    return actx;
   }
-  const startBgm = (token) => {
-    if (!bgmPending || token !== session) return;
-    bgmPending = false;
-    bgm.currentTime = 0; silenceBgm(false);
-  };
-  function stopWarning() {
-    const s = warnSrc; warnSrc = null;
-    if (s) try { s.stop(); } catch {}
+  const decode = (ctx, ab) => new Promise((res, rej) => ctx.decodeAudioData(ab.slice(0), res, rej));
+  // everything the battle needs, loaded and decoded
+  function getReady() {
+    if (decoding) return decoding;
+    decoding = (async () => {
+      await preload();
+      const ctx = actx;
+      if (!ctx) return;
+      if (!warnBuf && warnBytes) {
+        try { warnBuf = await decode(ctx, warnBytes); warnBytes = null; }
+        catch (e) { console.warn("voxel: warning sound unavailable", e); }
+      }
+      if (!bgmBuf) {
+        try { bgmBuf = await decode(ctx, await fetchBgm()); bgmFetch = null; }
+        catch (e) { console.warn("voxel: BGM unavailable", e); } // the battle still works without it
+      }
+    })();
+    decoding.then(() => { if (!warnBuf || !bgmBuf) decoding = null; }, () => { decoding = null; }); // retry later
+    return decoding;
+  }
+  function stopSrc(src) { if (src) try { src.onended = null; src.stop(); } catch {} }
+  function stopAll() { stopSrc(warnSrc); warnSrc = null; stopSrc(bgmSrc); bgmSrc = null; }
+  function playBuf(buf, vol, loop) {
+    const src = actx.createBufferSource(), gain = actx.createGain();
+    src.buffer = buf; src.loop = loop; gain.gain.value = vol;
+    src.connect(gain); gain.connect(actx.destination);
+    src.start();
+    return src;
+  }
+  function playBgm() {
+    stopSrc(bgmSrc); bgmSrc = null;
+    if (actx && bgmBuf) bgmSrc = playBuf(bgmBuf, BGM_VOL, true);
   }
   // the warning plays first, and the BGM comes in once it ends
   function playWarning(token) {
-    stopWarning();
-    if (!actx || !warnBuf) { startBgm(token); return; }
-    const src = actx.createBufferSource();
-    const gain = actx.createGain();
-    src.buffer = warnBuf; gain.gain.value = WARN_VOL;
-    src.connect(gain); gain.connect(actx.destination);
-    src.onended = () => { if (warnSrc === src) { warnSrc = null; startBgm(token); } };
-    src.start(); warnSrc = src;
-    // if the audio context never got going, don't leave the BGM waiting forever
-    setTimeout(() => startBgm(token), (warnBuf.duration + 1) * 1000);
+    stopAll();
+    if (!actx) return;
+    if (!warnBuf) { playBgm(); return; }
+    const src = playBuf(warnBuf, WARN_VOL, false);
+    warnSrc = src;
+    src.onended = () => { if (warnSrc === src && token === session) { warnSrc = null; playBgm(); } };
   }
+  // during the battle: is the sound really going?
+  const soundBroken = () => saved && (stale || !actx || actx.state !== "running" || (!bgmSrc && !warnSrc));
+  // bring the BGM back: from a tap, or when the page comes back if the browser allows it there
+  function reviveBgm() {
+    const ctx = ensureCtx();
+    if (!ctx) return;
+    const token = ++session;
+    stopAll();
+    ctx.resume().then(() => { if (token === session && saved && ctx.state === "running") playBgm(); }).catch(() => {});
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      if (!actx) return;
+      session++;
+      stopAll();
+      stale = true;
+    } else if (saved) {
+      reviveBgm(); // where a tap is needed (iOS), the next tap on the scene does it
+    }
+  });
   const ui = document.querySelector(".stage__bgm");
   const ease = (u) => u * u * (3 - 2 * u);
 
@@ -871,9 +877,8 @@
     if (saved) { // back to the normal scene
       objects = saved; saved = null;
       setTilt(0.62); theta = 0.6;
-      session++; bgmPending = false;
-      stopWarning();
-      if (bgm) { bgm.pause(); bgm.currentTime = 0; }
+      session++;
+      stopAll();
       if (ui) ui.hidden = true;
       fit(); layerKey = ""; draw(time);
       return;
@@ -881,16 +886,12 @@
     busy = true;
     const token = ++session;
     try {
-      freshAudio();
-      const ready = preload();
-      // still inside the tap: unlock audio, as iOS only lets sound begin from a user gesture.
-      // The BGM starts silent now and is turned up from the top once the warning ends.
-      if (actx && actx.state !== "running") actx.resume().catch(() => {});
-      bgmPending = true;
-      silenceBgm(true);
-      bgm.play().catch(() => {});
-      await ready; // normally already loaded: preloading starts when the page settles
-      await decodeWarning();
+      // still inside the tap: unlock audio, as iOS only lets sound begin from a user gesture
+      const ctx = ensureCtx();
+      if (ctx && ctx.state !== "running") ctx.resume().catch(() => {});
+      // show nothing half-ready: wait until the scene, the warning and the BGM are all loaded
+      await getReady();
+      if (token !== session) return; // the page was left meanwhile
       saved = objects; objects = battle;
       setTilt(0.38); theta = -0.7; vel = 0; time = 0; // from behind the ship, looking at the golem's face
       if (ui) ui.hidden = false;
@@ -898,9 +899,8 @@
       playWarning(token); // the scene and the warning start on the same frame
     } catch (e) {
       console.warn("voxel: secret scene failed", e);
-      session++; bgmPending = false;
-      stopWarning();
-      if (bgm) bgm.pause();
+      session++;
+      stopAll();
     } finally { busy = false; }
   }
   if (ui) ui.querySelector("button")?.addEventListener("click", () => { if (saved) toggleBattle(); });
