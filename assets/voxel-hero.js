@@ -648,7 +648,12 @@
   // =========================================================
   // secret: HyperNova ship vs the Ancient Golem, with its boss BGM
   // =========================================================
-  let saved = null, battle = null, bgm = null, busy = false;
+  let saved = null, battle = null, bgm = null, warn = null, busy = false, bgmPending = false;
+  const startBgm = () => {
+    if (!bgmPending) return;
+    bgmPending = false;
+    bgm.currentTime = 0; bgm.muted = false;
+  };
   const ui = document.querySelector(".stage__bgm");
   const ease = (u) => u * u * (3 - 2 * u);
 
@@ -764,7 +769,9 @@
     if (saved) { // back to the normal scene
       objects = saved; saved = null;
       setTilt(0.62); theta = 0.6;
+      bgmPending = false;
       if (bgm) { bgm.pause(); bgm.currentTime = 0; }
+      if (warn) warn.pause();
       if (ui) ui.hidden = true;
       fit(); layerKey = ""; draw(time);
       return;
@@ -776,8 +783,17 @@
         // and mixes with whatever else is playing
         try { if (navigator.audioSession) navigator.audioSession.type = "ambient"; } catch {}
         bgm = new Audio("assets/audio/furious-golem.mp3"); bgm.loop = true; bgm.volume = 0.45;
+        // the boss-approach warning from HyperNova itself
+        warn = new Audio("assets/audio/hypernova-warning.wav"); warn.volume = 0.6;
+        warn.addEventListener("ended", startBgm);
       }
+      // the warning plays first and the BGM comes in once it ends. The BGM is started here
+      // muted, because iOS only lets play() begin inside the tap; it is unmuted from the top later
+      bgmPending = true;
+      bgm.muted = true;
       bgm.play().catch(() => {});
+      warn.currentTime = 0;
+      warn.play().catch(startBgm);
       if (!battle) battle = await buildBattle();
       saved = objects; objects = battle;
       setTilt(0.38); theta = -0.7; vel = 0; time = 0; // from behind the ship, looking at the golem's face
@@ -785,7 +801,9 @@
       fit(); layerKey = ""; draw(time);
     } catch (e) {
       console.warn("voxel: secret scene failed", e);
+      bgmPending = false;
       if (bgm) bgm.pause();
+      if (warn) warn.pause();
     } finally { busy = false; }
   }
   if (ui) ui.querySelector("button")?.addEventListener("click", () => { if (saved) toggleBattle(); });
