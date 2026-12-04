@@ -57,7 +57,10 @@
 
   // ---- work screenshots: hover slideshow + gallery ----
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const thumbOf = (f) => "images/thumbs/" + f.replace(/\.[^.]+$/, ".jpg");
+  // shots are local file names, or full Steam screenshot URLs (1920x1080 with a 600x338 thumb)
+  const isUrl = (f) => /^https?:/.test(f);
+  const thumbOf = (f) => isUrl(f) ? f.replace(".1920x1080.", ".600x338.") : "images/thumbs/" + f.replace(/\.[^.]+$/, ".jpg");
+  const fullOf = (f) => isUrl(f) ? f : "images/" + f;
   const el = (tag, cls, text) => {
     const n = document.createElement(tag);
     if (cls) n.className = cls;
@@ -97,7 +100,7 @@
     let i = 0;
     const go = (k) => {
       i = (k + n) % n;
-      big.src = "images/" + shots[i];
+      big.src = fullOf(shots[i]);
       title.textContent = `${name}  ${i + 1} / ${n}`;
       tiles.forEach((b, j) => b.setAttribute("aria-current", String(j === i)));
       tiles[i].scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -112,9 +115,10 @@
     go(start);
   };
 
-  document.querySelectorAll(".card__img[data-shots]").forEach((box) => {
+  document.querySelectorAll(".card__img[data-shots], .feature__media[data-shots]").forEach((box) => {
     const shots = box.dataset.shots.trim().split(/\s+/);
-    const card = box.closest(".card");
+    const card = box.closest(".card, .feature");
+    const large = box.classList.contains("feature__media"); // big box: show full-size images
     const name = card.querySelector("h3").textContent.trim();
     const imgs = [box.querySelector("img")];
     const dots = el("div", "card__dots");
@@ -124,7 +128,7 @@
       if (imgs.length > 1) return;
       shots.slice(1).forEach((f) => {
         const im = new Image();
-        im.src = thumbOf(f);
+        im.src = large ? fullOf(f) : thumbOf(f);
         im.alt = "";
         im.decoding = "async";
         box.insertBefore(im, dots);
